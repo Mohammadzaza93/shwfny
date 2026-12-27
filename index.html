@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="شوفني — منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
+  <title>شوفني | مهارتك تُرى وتُثبت</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="شوفني — الصفحة الرئيسية">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+        <span>شوفني</span>
+      </a>
+      <nav class="main-nav" aria-label="التنقل الرئيسي">
+        <a href="#talents">المواهب</a>
+        <a href="#opportunities">الفرص</a>
+        <a href="#mentors">المرشدون</a>
+        <a href="#how">كيف تعمل؟</a>
+        <a href="#dashboard">طلباتي</a>
+      </nav>
+      <a class="btn btn-primary btn-small" href="#create-profile">أنشئ ملفك</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">منصة إثبات مهارات للشباب والعائدين السوريين</p>
+          <h1>مو كل شخص ما لاقى فرصة يعني ما عنده موهبة…<br><span class="accent">أحياناً كل اللي ناقصه حدا يشوفه.</span></h1>
+          <p class="lead">«شوفني» تُظهر قدرتك العملية بنماذج عمل وشارات تحقق، لا بالسيرة الذاتية فقط. أصحاب العمل يقدّمون مهام تجريبية <strong>مدفوعة</strong> وتدريباً مهنياً وعملاً محلياً وعن بُعد، ومرشدون يراجعون معرض أعمالك ويوجّهونك.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#create-profile">اعرض مهارتك</a>
+            <a class="btn btn-ghost" href="#publish-opportunity">انشر فرصة</a>
+          </div>
+          <ul class="hero-points">
+            <li>مساران أوليان: الطاقة الشمسية والإلكترونيات، والتصميم والمونتاج والمحتوى</li>
+            <li>مهام تجريبية مدفوعة فقط — لا مهام طويلة بلا أجر</li>
+            <li>مجاني للباحثين عن عمل</li>
+          </ul>
+        </div>
+        <div class="hero-card" aria-label="ملخص المنصة">
+          <div class="hero-card-head">
+            <span class="demo-badge">نموذج تجريبي</span>
+            <span class="hero-card-title">كيف تتحول المهارة إلى فرصة؟</span>
+          </div>
+          <ol class="steps-mini">
+            <li><span class="step-num">1</span><div><strong>اعرض عملك</strong><p>صور وفيديو ونماذج حقيقية من شغلك.</p></div></li>
+            <li><span class="step-num">2</span><div><strong>وثّق مهارتك</strong><p>اختبار عملي قصير وشارة تحقق.</p></div></li>
+            <li><span class="step-num">3</span><div><strong>ابدأ بمهمة مدفوعة</strong><p>تجربة صغيرة بأجر واضح، ثم عمل أكبر.</p></div></li>
+            <li><span class="step-num">4</span><div><strong>ابنِ سجلك</strong><p>تقييمات موثقة تفتح لك أبواباً أكثر.</p></div></li>
+          </ol>
+          <p class="notice">تنبيه: هذا نموذج أولي للتجربة والتحقق من الفكرة. الحسابات والفرص الافتتاحية موسومة «تجريبي»، ولا يوجد دفع حقيقي أو حسابات مستخدمين حقيقية بعد. بياناتك التجريبية تُحفظ في متصفحك فقط.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Talents -->
+    <section class="section" id="talents">
+      <div class="container">
+        <div class="section-head">
+          <h2>مواهب تُرى بالعمل، لا بالكلام</h2>
+          <p>ابحث وصفِّ حسب المسار أو المدينة أو المهارة. كل الملفات الافتتاحية تجريبية لعرض الفكرة.</p>
+        </div>
+
+        <form class="filters" id="talent-filters" aria-label="بحث وتصفية المواهب">
+          <div class="field field-grow">
+            <label for="talent-search">ابحث باسم أو مهارة</label>
+            <input type="search" id="talent-search" placeholder="مثال: مونتاج، بطاريات، هوية بصرية…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="talent-track">المسار</label>
+            <select id="talent-track">
+              <option value="">كل المسارات</option>
+              <option value="solar">الطاقة الشمسية والإلكترونيات</option>
+              <option value="media">التصميم والمونتاج والمحتوى</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="talent-city">المدينة</label>
+            <select id="talent-city">
+              <option value="">كل المدن</option>
+            </select>
+          </div>
+        </form>
+
+        <p class="results-count" id="talent-count" role="status"></p>
+        <div class="cards-grid" id="talent-grid"></div>
+        <p class="empty-state" id="talent-empty" hidden>لا نتائج مطابقة. جرّب كلمة أخرى أو أعد ضبط التصفية.</p>
+      </div>
+    </section>
+
+    <!-- Opportunities -->
+    <section class="section section-alt" id="opportunities">
+      <div class="container">
+        <div class="section-head">
+          <h2>فرص تبدأ بمهمة صغيرة مدفوعة</h2>
+          <p>مهام تجريبية مدفوعة، تدريب مهني، عمل محلي وعن بُعد. الفرص الافتتاحية تجريبية.</p>
+        </div>
+
+        <form class="filters" id="opportunity-filters" aria-label="تصفية الفرص">
+          <div class="field">
+            <label for="opp-type">نوع الفرصة</label>
+            <select id="opp-type">
+              <option value="">كل الأنواع</option>
+              <option value="trial">مهمة تجريبية مدفوعة</option>
+              <option value="apprenticeship">تدريب مهني</option>
+              <option value="local">عمل محلي</option>
+              <option value="remote">عمل عن بُعد</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="opp-track">المسار</label>
+            <select id="opp-track">
+              <option value="">كل المسارات</option>
+              <option value="solar">الطاقة الشمسية والإلكترونيات</option>
+              <option value="media">التصميم والمونتاج والمحتوى</option>
+            </select>
+          </div>
+        </form>
+
+        <p class="results-count" id="opp-count" role="status"></p>
+        <div class="cards-grid" id="opp-grid"></div>
+        <p class="empty-state" id="opp-empty" hidden>لا فرص مطابقة حالياً.</p>
+
+        <div class="panel" id="apply-panel">
+          <h3>التقديم إلى فرصة</h3>
+          <form id="apply-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="apply-opportunity">الفرصة</label>
+                <select id="apply-opportunity" required></select>
+              </div>
+              <div class="field">
+                <label for="apply-name">اسمك</label>
+                <input type="text" id="apply-name" required maxlength="60" placeholder="الاسم الكامل">
+              </div>
+              <div class="field">
+                <label for="apply-contact">وسيلة تواصل</label>
+                <input type="text" id="apply-contact" required maxlength="80" placeholder="رقم واتساب أو بريد إلكتروني">
+              </div>
+              <div class="field field-full">
+                <label for="apply-message">لماذا أنت مناسب؟ اذكر نموذج عمل واحداً على الأقل</label>
+                <textarea id="apply-message" required maxlength="600" rows="3" placeholder="مثال: ركّبت منظومة شمسية لمنزلين، وهذا رابط/وصف لعملي…"></textarea>
+              </div>
+            </div>
+            <button class="btn btn-primary" type="submit">أرسل الطلب</button>
+            <p class="form-hint">في هذا النموذج التجريبي يُحفظ طلبك في متصفحك فقط ولا يُرسل إلى جهة حقيقية.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Create profile + publish opportunity -->
+    <section class="section" id="create-profile">
+      <div class="container two-col">
+        <div class="panel">
+          <h2>أنشئ ملف مهارة</h2>
+          <p>سيظهر ملفك فوراً في قسم المواهب ويُحفظ في متصفحك.</p>
+          <form id="profile-form" novalidate>
+            <div class="field">
+              <label for="profile-name">الاسم</label>
+              <input type="text" id="profile-name" required maxlength="60" placeholder="مثال: سامر حدّاد">
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="profile-track">المسار</label>
+                <select id="profile-track" required>
+                  <option value="solar">الطاقة الشمسية والإلكترونيات</option>
+                  <option value="media">التصميم والمونتاج والمحتوى</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="profile-city">المدينة</label>
+                <input type="text" id="profile-city" required maxlength="40" placeholder="مثال: حمص">
+              </div>
+            </div>
+            <div class="field">
+              <label for="profile-title">عنوانك المهني</label>
+              <input type="text" id="profile-title" required maxlength="80" placeholder="مثال: فني تركيب منظومات شمسية">
+            </div>
+            <div class="field">
+              <label for="profile-skills">مهاراتك (افصل بينها بفاصلة)</label>
+              <input type="text" id="profile-skills" required maxlength="160" placeholder="مثال: تركيب ألواح، صيانة بطاريات، تمديدات">
+            </div>
+            <div class="field">
+              <label for="profile-sample">نموذج عمل واحد تفتخر به</label>
+              <textarea id="profile-sample" required maxlength="300" rows="3" placeholder="صِف عملاً أنجزته فعلاً: ماذا فعلت؟ وما النتيجة؟"></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">انشر ملفي</button>
+          </form>
+        </div>
+
+        <div class="panel" id="publish-opportunity">
+          <h2>انشر فرصة</h2>
+          <p>لأصحاب العمل والورش والشركات. تذكّر: المهام التجريبية مدفوعة دائماً.</p>
+          <form id="opportunity-form" novalidate>
+            <div class="field">
+              <label for="opp-title">عنوان الفرصة</label>
+              <input type="text" id="opp-title" required maxlength="90" placeholder="مثال: مهمة مدفوعة: مونتاج فيديو تعريفي">
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="opp-form-type">النوع</label>
+                <select id="opp-form-type" required>
+                  <option value="trial">مهمة تجريبية مدفوعة</option>
+                  <option value="apprenticeship">تدريب مهني</option>
+                  <option value="local">عمل محلي</option>
+                  <option value="remote">عمل عن بُعد</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="opp-form-track">المسار</label>
+                <select id="opp-form-track" required>
+                  <option value="solar">الطاقة الشمسية والإلكترونيات</option>
+                  <option value="media">التصميم والمونتاج والمحتوى</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="opp-city">المكان</label>
+                <input type="text" id="opp-city" required maxlength="40" placeholder="مدينة أو: عن بُعد">
+              </div>
+              <div class="field">
+                <label for="opp-pay">الأجر / المقابل</label>
+                <input type="text" id="opp-pay" required maxlength="60" placeholder="مثال: 25$ للمهمة">
+              </div>
+            </div>
+            <div class="field">
+              <label for="opp-org">الجهة</label>
+              <input type="text" id="opp-org" required maxlength="70" placeholder="اسم الورشة أو الشركة">
+            </div>
+            <div class="field">
+              <label for="opp-desc">وصف المهمة وما المطلوب تسليمه</label>
+              <textarea id="opp-desc" required maxlength="500" rows="3" placeholder="كن محدداً: الناتج المطلوب، المدة، ومعيار القبول."></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">انشر الفرصة</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mentors -->
+    <section class="section section-alt" id="mentors">
+      <div class="container">
+        <div class="section-head">
+          <h2>مرشدون يرون ما لا يراه غيرهم</h2>
+          <p>خبراء سوريون في الداخل والخارج يراجعون معرض أعمالك ويعطونك ملاحظات عملية. المرشدون الافتتاحيون تجريبيون.</p>
+        </div>
+        <div class="cards-grid" id="mentor-grid"></div>
+
+        <div class="panel">
+          <h3>اطلب مراجعة معرض أعمال</h3>
+          <form id="mentor-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="mentor-select">المرشد</label>
+                <select id="mentor-select" required></select>
+              </div>
+              <div class="field">
+                <label for="mentor-name">اسمك</label>
+                <input type="text" id="mentor-name" required maxlength="60" placeholder="الاسم الكامل">
+              </div>
+              <div class="field field-full">
+                <label for="mentor-goal">ما الذي تريد تحسينه؟</label>
+                <textarea id="mentor-goal" required maxlength="400" rows="3" placeholder="مثال: أريد رأيك في نماذج المونتاج قبل التقديم إلى عمل عن بُعد."></textarea>
+              </div>
+            </div>
+            <button class="btn btn-primary" type="submit">أرسل طلب الإرشاد</button>
+            <p class="form-hint">طلب تجريبي يُحفظ في متصفحك فقط.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works + trust -->
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head">
+          <h2>كيف تعمل «شوفني»؟</h2>
+          <p>التدريب لا يُقدَّم عشوائياً؛ بل يُبنى على مهارات يطلبها أصحاب العمل فعلاً.</p>
+        </div>
+        <div class="cards-grid">
+          <article class="info-card">
+            <h3>1. إثبات لا ادّعاء</h3>
+            <p>ملفك يعرض نماذج عمل حقيقية واختباراً عملياً قصيراً، فتحصل على شارة مهارة موثّقة يثق بها صاحب العمل.</p>
+          </article>
+          <article class="info-card">
+            <h3>2. مهمة مدفوعة أولاً</h3>
+            <p>بدل مقابلات طويلة، تبدأ بمهمة صغيرة محددة الناتج والأجر. تنجح؟ تتحول إلى تدريب أو عمل أكبر.</p>
+          </article>
+          <article class="info-card">
+            <h3>3. سجل يتراكم</h3>
+            <p>كل مهمة منجزة وتقييم موثق يضاف إلى سجلك المهني، فتصبح فرصك التالية أسهل.</p>
+          </article>
+        </div>
+
+        <div class="panel trust-panel">
+          <h3>الثقة والسلامة</h3>
+          <ul class="trust-list">
+            <li><strong>مهام مدفوعة فقط:</strong> تُمنع المهام التجريبية الطويلة غير المدفوعة؛ التجربة الصغيرة لها أجر واضح قبل البدء.</li>
+            <li><strong>تحقق من أصحاب العمل:</strong> لا تُنشر الفرص إلا بعد التحقق من هوية الجهة وجدّيتها.</li>
+            <li><strong>ناتج محدد ومعيار قبول:</strong> كل مهمة تصف المطلوب تسليمه وكيف سيُقيَّم، حتى لا يضيع جهد أحد.</li>
+            <li><strong>تقييم متبادل:</strong> الشاب وصاحب العمل يقيّمان بعضهما بعد كل مهمة، ويظهر التقييم في السجل.</li>
+            <li><strong>إبلاغ وحماية:</strong> أي طلب دفع مقابل التوظيف أو عمل بلا أجر يُبلَّغ عنه ويُحظر صاحبه.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="section section-alt" id="dashboard">
+      <div class="container">
+        <div class="section-head">
+          <h2>طلباتي على هذا الجهاز</h2>
+          <p>ملخص ما أنشأته وأرسلته في هذا النموذج التجريبي، محفوظاً في متصفحك فقط.</p>
+        </div>
+        <div class="stats-grid" id="dashboard-stats"></div>
+        <div class="panel">
+          <h3>آخر نشاطاتي</h3>
+          <ul class="activity-list" id="activity-list"></ul>
+          <p class="empty-state" id="activity-empty">لا نشاط بعد. أنشئ ملفاً أو قدّم إلى فرصة أو اطلب إرشاداً وستظهر هنا.</p>
+          <button class="btn btn-ghost btn-small" id="clear-data" type="button">مسح بياناتي التجريبية من هذا المتصفح</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>شوفني</strong> — لأن الموهبة أحياناً تحتاج عيناً تراها.</p>
+      <p class="footer-note">نموذج أولي تجريبي للتحقق من الفكرة. البيانات الافتتاحية تجريبية، ولا يوجد دفع حقيقي أو حسابات مستخدمين حقيقية بعد.</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

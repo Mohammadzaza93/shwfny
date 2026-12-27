@@ -1,0 +1,452 @@
+"use strict";
+
+/* شوفني — منطق النموذج التجريبي (بيانات تجريبية + حفظ محلي في المتصفح) */
+
+const TRACKS = {
+  solar: "الطاقة الشمسية والإلكترونيات",
+  media: "التصميم والمونتاج والمحتوى"
+};
+
+const OPP_TYPES = {
+  trial: "مهمة تجريبية مدفوعة",
+  apprenticeship: "تدريب مهني",
+  local: "عمل محلي",
+  remote: "عمل عن بُعد"
+};
+
+/* بيانات افتتاحية تجريبية — أسماء وجهات افتراضية لعرض الفكرة */
+const DEMO_PROFILES = [
+  {
+    id: "demo-p1", demo: true, name: "سامر حدّاد", track: "solar", city: "حمص",
+    title: "فني تركيب منظومات شمسية منزلية",
+    skills: ["تركيب ألواح", "صيانة بطاريات", "إنفرترات", "تمديدات"],
+    sample: "ركّبت منظومة 3 كيلوواط لمنزل عائلة عائدة، مع حماية للبطاريات أثناء انقطاع الشبكة، وعملت المنظومة دون أعطال لستة أشهر.",
+    badges: ["مهارة موثّقة", "اختبار عملي"], rating: 4.9, tasks: 7
+  },
+  {
+    id: "demo-p2", demo: true, name: "ليان العمر", track: "solar", city: "حلب",
+    title: "تقنية إلكترونيات وصيانة لوحات",
+    skills: ["تشخيص أعطال", "لحام دقيق", "لوحات تحكم", "قياسات"],
+    sample: "أصلحت لوحة تحكم إنفرتر تالفة بتبديل مكثفات وترانزستورات، ووثّقت خطوات التشخيص بالصور قبل الإصلاح وبعده.",
+    badges: ["مهارة موثّقة"], rating: 4.8, tasks: 5
+  },
+  {
+    id: "demo-p3", demo: true, name: "يوسف النجار", track: "solar", city: "ريف دمشق",
+    title: "كهربائي تمديدات وصيانة منزلية",
+    skills: ["تمديدات آمنة", "قواطع حماية", "إضاءة LED", "صيانة دورية"],
+    sample: "أعدت تمديد شقة متضررة بالكامل مع لوحة قواطع جديدة وتأريض سليم، وسلّمت مخططاً بسيطاً لصاحب المنزل.",
+    badges: ["اختبار عملي", "تقييم صاحب عمل"], rating: 4.7, tasks: 9
+  },
+  {
+    id: "demo-p4", demo: true, name: "نور الشامي", track: "media", city: "دمشق",
+    title: "مونتيرة فيديو ومحتوى قصير",
+    skills: ["مونتاج", "ريلز", "ترجمة مرئية", "تصحيح ألوان"],
+    sample: "مونتاج سلسلة 12 فيديو قصيراً لمتجر محلي، ارتفع متوسط المشاهدات من 800 إلى أكثر من 15 ألفاً خلال شهر.",
+    badges: ["مهارة موثّقة", "معرض أعمال مراجَع"], rating: 5.0, tasks: 11
+  },
+  {
+    id: "demo-p5", demo: true, name: "كريم الحلبي", track: "media", city: "اللاذقية",
+    title: "مصمم هويات ومنشورات",
+    skills: ["هوية بصرية", "منشورات سوشيال", "شعارات", "طباعة"],
+    sample: "صممت هوية كاملة لمقهى صغير: شعار وقائمة أسعار ومنشورات إطلاق، وسلّمت ملفات جاهزة للطباعة والنشر.",
+    badges: ["مهارة موثّقة"], rating: 4.8, tasks: 6
+  },
+  {
+    id: "demo-p6", demo: true, name: "رنا الخطيب", track: "media", city: "إدلب",
+    title: "كاتبة محتوى ومديرة صفحات",
+    skills: ["كتابة محتوى", "إدارة صفحات", "قصص إنسانية", "تحرير"],
+    sample: "أدرت صفحة مبادرة مجتمعية لثلاثة أشهر بخطة محتوى أسبوعية، وتضاعف تفاعل المتابعين مع قصص المستفيدين.",
+    badges: ["اختبار عملي", "تقييم صاحب عمل"], rating: 4.9, tasks: 8
+  }
+];
+
+const DEMO_OPPORTUNITIES = [
+  {
+    id: "demo-o1", demo: true, type: "trial", track: "media", city: "عن بُعد",
+    title: "مهمة مدفوعة: مونتاج فيديو تعريفي 60 ثانية",
+    org: "متجر حرفي محلي (تجريبي)", pay: "25$ للمهمة",
+    desc: "مونتاج فيديو تعريفي من مواد مصوّرة جاهزة، مع ترجمة مرئية عربية وشعار المتجر. التسليم خلال 3 أيام، ومعيار القبول: نسخة أولى قابلة للنشر."
+  },
+  {
+    id: "demo-o2", demo: true, type: "trial", track: "solar", city: "حمص",
+    title: "مهمة مدفوعة: فحص منظومة شمسية منزلية",
+    org: "ورشة طاقة بديلة (تجريبي)", pay: "15$ للفحص",
+    desc: "فحص ألواح وبطاريات وإنفرتر لمنزل، وتسليم تقرير مصوّر بالأعطال والتوصيات. يرافقك فني من الورشة في أول مهمة."
+  },
+  {
+    id: "demo-o3", demo: true, type: "apprenticeship", track: "solar", city: "حلب",
+    title: "تدريب مهني: تركيب منظومات شمسية",
+    org: "شركة حلول طاقة (تجريبي)", pay: "بدل تدريب شهري",
+    desc: "تدريب عملي لثلاثة أشهر مع فريق تركيب، يشمل السلامة المهنية والقياسات، وفرصة توظيف للمتفوقين."
+  },
+  {
+    id: "demo-o4", demo: true, type: "remote", track: "media", city: "عن بُعد",
+    title: "عمل عن بُعد: مصمم منشورات بدوام جزئي",
+    org: "وكالة محتوى (تجريبي)", pay: "راتب شهري جزئي",
+    desc: "تصميم 16 منشوراً شهرياً لعملاء تجاريين، مع اجتماع أسبوعي قصير وتسليم بملفات منظمة."
+  },
+  {
+    id: "demo-o5", demo: true, type: "local", track: "solar", city: "دمشق",
+    title: "عمل محلي: تقني صيانة إلكترونيات",
+    org: "مركز صيانة (تجريبي)", pay: "راتب شهري",
+    desc: "تشخيص وإصلاح لوحات إلكترونية وأجهزة منزلية، خبرة عملية مطلوبة أكثر من الشهادة."
+  },
+  {
+    id: "demo-o6", demo: true, type: "apprenticeship", track: "media", city: "عن بُعد",
+    title: "تدريب مهني: صناعة محتوى لمنظمات مجتمعية",
+    org: "مبادرة إعلام مجتمعي (تجريبي)", pay: "بدل تدريب",
+    desc: "تدريب عن بُعد على كتابة القصص وتصويرها ومونتاجها، مع مرشد يراجع أعمالك أسبوعياً."
+  }
+];
+
+const DEMO_MENTORS = [
+  {
+    id: "demo-m1", demo: true, name: "المهندس فادي الشامي", track: "solar",
+    title: "مهندس طاقة شمسية — خبرة 20 عاماً",
+    bio: "يراجع نماذج التركيب والصيانة ويساعدك على تحويل خبرتك العملية إلى ملف يثق به أصحاب الورش."
+  },
+  {
+    id: "demo-m2", demo: true, name: "سارة منصور", track: "media",
+    title: "مخرجة محتوى رقمي في الخارج",
+    bio: "تراجع معارض المونتاج والتصميم وتساعدك على تجهيز نفسك لعمل عن بُعد مع عملاء خارج سوريا."
+  },
+  {
+    id: "demo-m3", demo: true, name: "عمر فاروق", track: "media",
+    title: "مصمم هويات بصرية",
+    bio: "يقدّم ملاحظات عملية على الشعارات والهويات وكيفية عرض أعمالك باحتراف."
+  }
+];
+
+/* الحفظ المحلي */
+const LS_KEYS = {
+  profiles: "shwfny_profiles",
+  opportunities: "shwfny_opportunities",
+  applications: "shwfny_applications",
+  mentorRequests: "shwfny_mentor_requests",
+  activity: "shwfny_activity"
+};
+
+function load(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* تجاهل */ }
+}
+
+const state = {
+  profiles: load(LS_KEYS.profiles),
+  opportunities: load(LS_KEYS.opportunities),
+  applications: load(LS_KEYS.applications),
+  mentorRequests: load(LS_KEYS.mentorRequests),
+  activity: load(LS_KEYS.activity)
+};
+
+function allProfiles() { return state.profiles.concat(DEMO_PROFILES); }
+function allOpportunities() { return state.opportunities.concat(DEMO_OPPORTUNITIES); }
+
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function initials(name) {
+  const parts = String(name || "؟").trim().split(/\s+/);
+  return (parts[0] ? parts[0][0] : "؟") + (parts[1] ? parts[1][0] : "");
+}
+
+let toastTimer = null;
+function toast(message, isError) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.className = "toast" + (isError ? " error" : "");
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.hidden = true; }, 4500);
+}
+
+function logActivity(text) {
+  state.activity.unshift({ text: text, at: new Date().toISOString() });
+  state.activity = state.activity.slice(0, 30);
+  save(LS_KEYS.activity, state.activity);
+}
+
+/* عرض المواهب */
+function profileCard(p) {
+  const badges = (p.badges || []).map(function (b) {
+    return '<span class="badge">✓ ' + escapeHtml(b) + "</span>";
+  }).join("");
+  const tags = (p.skills || []).map(function (s) {
+    return '<span class="tag">' + escapeHtml(s) + "</span>";
+  }).join("");
+  const rating = p.rating
+    ? '<span class="rating">★ ' + escapeHtml(p.rating) + "</span> · " + escapeHtml(p.tasks || 0) + " مهمة منجزة"
+    : '<span class="meta">ملف جديد — بانتظار أول مهمة</span>';
+  return '<article class="card">' +
+    '<div class="card-head">' +
+      '<span class="avatar' + (p.track === "media" ? " media" : "") + '" aria-hidden="true">' + escapeHtml(initials(p.name)) + "</span>" +
+      "<div><h3>" + escapeHtml(p.name) + "</h3>" +
+      '<p class="subtitle">' + escapeHtml(p.title) + " · " + escapeHtml(p.city) + "</p></div>" +
+    "</div>" +
+    '<div class="badges">' + badges +
+      (p.demo ? '<span class="demo-badge">تجريبي</span>' : '<span class="badge badge-soft">ملفك</span>') +
+    "</div>" +
+    '<div class="sample"><strong>نموذج عمل</strong>' + escapeHtml(p.sample) + "</div>" +
+    '<div class="tags">' + tags + "</div>" +
+    '<div class="card-foot"><span class="meta">' + escapeHtml(TRACKS[p.track] || "") + "</span><span>" + rating + "</span></div>" +
+  "</article>";
+}
+
+function renderTalents() {
+  const query = document.getElementById("talent-search").value.trim().toLowerCase();
+  const track = document.getElementById("talent-track").value;
+  const city = document.getElementById("talent-city").value;
+  const filtered = allProfiles().filter(function (p) {
+    if (track && p.track !== track) return false;
+    if (city && p.city !== city) return false;
+    if (!query) return true;
+    const haystack = [p.name, p.title, p.city, (p.skills || []).join(" "), p.sample]
+      .join(" ").toLowerCase();
+    return haystack.indexOf(query) !== -1;
+  });
+  document.getElementById("talent-grid").innerHTML = filtered.map(profileCard).join("");
+  document.getElementById("talent-empty").hidden = filtered.length > 0;
+  document.getElementById("talent-count").textContent =
+    "عرض " + filtered.length + " من " + allProfiles().length + " ملف مهارة";
+}
+
+function renderCityOptions() {
+  const select = document.getElementById("talent-city");
+  const current = select.value;
+  const cities = [];
+  allProfiles().forEach(function (p) {
+    if (p.city && cities.indexOf(p.city) === -1) cities.push(p.city);
+  });
+  select.innerHTML = '<option value="">كل المدن</option>' + cities.map(function (c) {
+    return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>";
+  }).join("");
+  select.value = cities.indexOf(current) !== -1 ? current : "";
+}
+
+/* عرض الفرص */
+function opportunityCard(o) {
+  return '<article class="card">' +
+    '<div class="badges"><span class="badge">' + escapeHtml(OPP_TYPES[o.type] || o.type) + "</span>" +
+      (o.demo ? '<span class="demo-badge">تجريبي</span>' : '<span class="badge badge-soft">فرصتك</span>') +
+    "</div>" +
+    "<h3>" + escapeHtml(o.title) + "</h3>" +
+    '<p class="subtitle">' + escapeHtml(o.org) + " · " + escapeHtml(o.city) + " · " + escapeHtml(TRACKS[o.track] || "") + "</p>" +
+    "<p>" + escapeHtml(o.desc) + "</p>" +
+    '<div class="card-foot"><span class="pay">' + escapeHtml(o.pay) + "</span>" +
+      '<button class="btn btn-primary btn-small" type="button" data-apply="' + escapeHtml(o.id) + '">قدّم الآن</button></div>' +
+  "</article>";
+}
+
+function renderOpportunities() {
+  const type = document.getElementById("opp-type").value;
+  const track = document.getElementById("opp-track").value;
+  const filtered = allOpportunities().filter(function (o) {
+    if (type && o.type !== type) return false;
+    if (track && o.track !== track) return false;
+    return true;
+  });
+  document.getElementById("opp-grid").innerHTML = filtered.map(opportunityCard).join("");
+  document.getElementById("opp-empty").hidden = filtered.length > 0;
+  document.getElementById("opp-count").textContent =
+    "عرض " + filtered.length + " من " + allOpportunities().length + " فرصة";
+
+  const applySelect = document.getElementById("apply-opportunity");
+  const current = applySelect.value;
+  applySelect.innerHTML = allOpportunities().map(function (o) {
+    return '<option value="' + escapeHtml(o.id) + '">' + escapeHtml(o.title) + "</option>";
+  }).join("");
+  if (current) applySelect.value = current;
+}
+
+/* عرض المرشدين */
+function renderMentors() {
+  document.getElementById("mentor-grid").innerHTML = DEMO_MENTORS.map(function (m) {
+    return '<article class="card">' +
+      '<div class="card-head">' +
+        '<span class="avatar mentor" aria-hidden="true">' + escapeHtml(initials(m.name)) + "</span>" +
+        "<div><h3>" + escapeHtml(m.name) + "</h3>" +
+        '<p class="subtitle">' + escapeHtml(m.title) + "</p></div>" +
+      "</div>" +
+      '<div class="badges"><span class="badge badge-soft">' + escapeHtml(TRACKS[m.track] || "") + '</span>' +
+      '<span class="demo-badge">تجريبي</span></div>' +
+      "<p>" + escapeHtml(m.bio) + "</p>" +
+      '<div class="card-foot"><span class="meta">مراجعة معرض أعمال</span>' +
+      '<button class="btn btn-ghost btn-small" type="button" data-mentor="' + escapeHtml(m.id) + '">اطلب مراجعة</button></div>' +
+    "</article>";
+  }).join("");
+
+  document.getElementById("mentor-select").innerHTML = DEMO_MENTORS.map(function (m) {
+    return '<option value="' + escapeHtml(m.id) + '">' + escapeHtml(m.name) + " — " + escapeHtml(m.title) + "</option>";
+  }).join("");
+}
+
+/* لوحة طلباتي */
+function renderDashboard() {
+  const stats = [
+    { num: state.profiles.length, label: "ملف مهارة أنشأته" },
+    { num: state.opportunities.length, label: "فرصة نشرتها" },
+    { num: state.applications.length, label: "طلب تقديم أرسلته" },
+    { num: state.mentorRequests.length, label: "طلب إرشاد أرسلته" }
+  ];
+  document.getElementById("dashboard-stats").innerHTML = stats.map(function (s) {
+    return '<div class="stat"><div class="num">' + s.num + '</div><div class="label">' + escapeHtml(s.label) + "</div></div>";
+  }).join("");
+
+  const list = document.getElementById("activity-list");
+  list.innerHTML = state.activity.map(function (a) {
+    const when = new Date(a.at).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" });
+    return "<li>" + escapeHtml(a.text) + '<span class="when">' + escapeHtml(when) + "</span></li>";
+  }).join("");
+  document.getElementById("activity-empty").hidden = state.activity.length > 0;
+}
+
+function refreshAll() {
+  renderCityOptions();
+  renderTalents();
+  renderOpportunities();
+  renderMentors();
+  renderDashboard();
+}
+
+/* التحقق من النماذج */
+function requireFields(form) {
+  const fields = form.querySelectorAll("[required]");
+  for (let i = 0; i < fields.length; i++) {
+    if (!fields[i].value.trim()) {
+      fields[i].focus();
+      toast("يرجى تعبئة كل الحقول المطلوبة.", true);
+      return false;
+    }
+  }
+  return true;
+}
+
+function value(id) { return document.getElementById(id).value.trim(); }
+
+document.getElementById("talent-filters").addEventListener("input", renderTalents);
+document.getElementById("talent-filters").addEventListener("submit", function (e) { e.preventDefault(); });
+document.getElementById("opportunity-filters").addEventListener("input", renderOpportunities);
+document.getElementById("opportunity-filters").addEventListener("submit", function (e) { e.preventDefault(); });
+
+document.getElementById("opp-grid").addEventListener("click", function (e) {
+  const btn = e.target.closest("[data-apply]");
+  if (!btn) return;
+  document.getElementById("apply-opportunity").value = btn.getAttribute("data-apply");
+  document.getElementById("apply-panel").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("apply-name").focus({ preventScroll: true });
+});
+
+document.getElementById("mentor-grid").addEventListener("click", function (e) {
+  const btn = e.target.closest("[data-mentor]");
+  if (!btn) return;
+  document.getElementById("mentor-select").value = btn.getAttribute("data-mentor");
+  document.getElementById("mentor-form").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("mentor-name").focus({ preventScroll: true });
+});
+
+document.getElementById("profile-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (!requireFields(e.target)) return;
+  const profile = {
+    id: "user-p" + Date.now(), demo: false,
+    name: value("profile-name"),
+    track: document.getElementById("profile-track").value,
+    city: value("profile-city"),
+    title: value("profile-title"),
+    skills: value("profile-skills").split(/[،,]/).map(function (s) { return s.trim(); }).filter(Boolean),
+    sample: value("profile-sample"),
+    badges: ["بانتظار التحقق"], rating: null, tasks: 0
+  };
+  state.profiles.unshift(profile);
+  save(LS_KEYS.profiles, state.profiles);
+  logActivity("أنشأت ملف مهارة: " + profile.name + " (" + profile.title + ")");
+  e.target.reset();
+  refreshAll();
+  toast("تم نشر ملفك! ظهر الآن في قسم المواهب.");
+  document.getElementById("talents").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("opportunity-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (!requireFields(e.target)) return;
+  const opp = {
+    id: "user-o" + Date.now(), demo: false,
+    title: value("opp-title"),
+    type: document.getElementById("opp-form-type").value,
+    track: document.getElementById("opp-form-track").value,
+    city: value("opp-city"),
+    pay: value("opp-pay"),
+    org: value("opp-org"),
+    desc: value("opp-desc")
+  };
+  state.opportunities.unshift(opp);
+  save(LS_KEYS.opportunities, state.opportunities);
+  logActivity("نشرت فرصة: " + opp.title);
+  e.target.reset();
+  refreshAll();
+  toast("تم نشر الفرصة! ظهرت الآن في قسم الفرص.");
+  document.getElementById("opportunities").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("apply-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (!requireFields(e.target)) return;
+  const oppId = document.getElementById("apply-opportunity").value;
+  const opp = allOpportunities().find(function (o) { return o.id === oppId; });
+  state.applications.unshift({
+    opportunityId: oppId,
+    opportunityTitle: opp ? opp.title : "",
+    name: value("apply-name"),
+    contact: value("apply-contact"),
+    message: value("apply-message"),
+    at: new Date().toISOString()
+  });
+  save(LS_KEYS.applications, state.applications);
+  logActivity("قدّمت إلى فرصة: " + (opp ? opp.title : ""));
+  e.target.reset();
+  renderOpportunities();
+  renderDashboard();
+  toast("تم إرسال طلبك التجريبي بنجاح. بالتوفيق!");
+});
+
+document.getElementById("mentor-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (!requireFields(e.target)) return;
+  const mentorId = document.getElementById("mentor-select").value;
+  const mentor = DEMO_MENTORS.find(function (m) { return m.id === mentorId; });
+  state.mentorRequests.unshift({
+    mentorId: mentorId,
+    mentorName: mentor ? mentor.name : "",
+    name: value("mentor-name"),
+    goal: value("mentor-goal"),
+    at: new Date().toISOString()
+  });
+  save(LS_KEYS.mentorRequests, state.mentorRequests);
+  logActivity("طلبت مراجعة معرض أعمال من: " + (mentor ? mentor.name : ""));
+  e.target.reset();
+  renderMentors();
+  renderDashboard();
+  toast("تم إرسال طلب الإرشاد التجريبي بنجاح.");
+});
+
+document.getElementById("clear-data").addEventListener("click", function () {
+  Object.keys(LS_KEYS).forEach(function (k) { localStorage.removeItem(LS_KEYS[k]); });
+  state.profiles = []; state.opportunities = []; state.applications = [];
+  state.mentorRequests = []; state.activity = [];
+  refreshAll();
+  toast("تم مسح بياناتك التجريبية من هذا المتصفح.");
+});
+
+refreshAll();
