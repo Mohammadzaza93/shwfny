@@ -20,6 +20,10 @@ import {
   normalizeRecent,
   profileCompleteness,
   matchScore,
+  normalizeSavedSearches,
+  skillGaps,
+  applicationDraft,
+  trackerCsv,
   loadLocal,
   saveLocal,
   normalizeArabic,
@@ -72,6 +76,9 @@ export default function App() {
     loadLocal(LS_KEYS.favorites, normalizeFavorites)
   );
   const [recent, setRecent] = useState(() => loadLocal(LS_KEYS.recent, normalizeRecent));
+  const [savedSearches, setSavedSearches] = useState(() =>
+    loadLocal(LS_KEYS.savedSearches, normalizeSavedSearches)
+  );
   const [compareIds, setCompareIds] = useState([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [matchProfileId, setMatchProfileId] = useState("");
@@ -127,10 +134,10 @@ export default function App() {
     [opportunities]
   );
 
-  function showToast(message, isError = false) {
-    setToast({ message, isError });
+  function showToast(message, isError = false, action = null) {
+    setToast({ message, isError, action });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 4500);
+    toastTimer.current = setTimeout(() => setToast(null), action ? 9000 : 4500);
   }
 
   function commit(setter, key, next) {
@@ -194,6 +201,61 @@ export default function App() {
     }
   }
 
+  function saveSearch(kind) {
+    const filter = kind === "talents" ? talentFilter : oppFilter;
+    const parts = [filter.query, TRACKS[filter.track], filter.city,
+      kind === "opportunities" ? OPP_TYPES[filter.type] : ""].filter(Boolean);
+    const label = parts.join(" · ") || (kind === "talents" ? "كل المواهب" : "كل الفرص");
+    const entry = {
+      id: makeId("search"), kind, label, filter: { ...filter },
+      at: new Date().toISOString(),
+    };
+    const next = normalizeSavedSearches([entry, ...savedSearches]);
+    if (!commit(setSavedSearches, LS_KEYS.savedSearches, next)) return;
+    showToast(`حُفظ البحث: ${label}`);
+  }
+
+  function applySavedSearch(search) {
+    if (search.kind === "talents") {
+      setTalentFilter({
+        query: "", track: "", city: "", sort: "new", favOnly: false, minRating: "",
+        ...search.filter,
+      });
+      setTalentVisible(PAGE_SIZE);
+      scrollToEl(document.getElementById("talents"));
+    } else {
+      setOppFilter({
+        query: "", type: "", track: "", city: "", sort: "new", favOnly: false,
+        minPay: "", remoteOnly: false, ...search.filter,
+      });
+      setOppVisible(PAGE_SIZE);
+      scrollToEl(document.getElementById("opportunities"));
+    }
+  }
+
+  function renderSavedSearches(kind) {
+    const list = savedSearches.filter((x) => x.kind === kind);
+    return (
+      <div className="saved-searches">
+        <button className="btn btn-ghost btn-small" type="button" onClick={() => saveSearch(kind)}>
+          ★ احفظ هذا البحث
+        </button>
+        {list.map((search) => (
+          <span className="saved-search-chip" key={search.id}>
+            <button type="button" onClick={() => applySavedSearch(search)}>{search.label}</button>
+            <button type="button" aria-label={`حذف البحث المحفوظ ${search.label}`}
+              onClick={() => {
+                const next = savedSearches.filter((x) => x.id !== search.id);
+                commit(setSavedSearches, LS_KEYS.savedSearches, next);
+              }}>
+              ✕
+            </button>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
   const shareProfile = (p) =>
     shareItem(`شوفني | ${p.name}`, `${p.name} — ${p.title} (${p.city}) على «شوفني»: مهارته تُرى بالعمل.`, `#talent-${p.id}`);
   const shareOpportunity = (o) =>
@@ -221,6 +283,20 @@ export default function App() {
     if (compareOpen && !dialog.open) dialog.showModal?.();
     if (!compareOpen && dialog.open) dialog.close?.();
   }, [compareOpen]);
+
+  /* اختصار لوحة مفاتيح: / للبحث */
+  useEffect(() => {
+    const handler = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) {
+        e.preventDefault();
+        scrollToEl(document.getElementById("talents"));
+        document.getElementById("talent-search")?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   /* تثبيت PWA */
   useEffect(() => {
@@ -483,7 +559,10 @@ export default function App() {
 
   function deleteOwn(kind, item) {
     const label = kind === "p" ? `ملفك «${item.name}»` : `فرصتك «${item.title}»`;
-    if (!window.confirm(`سيُحذف ${label} من هذا الجهاز نهائياً. متأكد؟`)) return;
+    if (!window.confirm(`سيُحذف ${label} من هذا الجهاز. يمكنك التراجع فوراً من التنبيه.`)) return;
+    const prevProfiles = profiles;
+    const prevOpps = opportunities;
+    const prevFavorites = favorites;
     if (kind === "p") {
       if (!commit(setProfiles, LS_KEYS.profiles, profiles.filter((p) => p.id !== item.id))) return;
     } else {
@@ -493,7 +572,16 @@ export default function App() {
     if (saveLocal(LS_KEYS.favorites, nextFav)) setFavorites(nextFav);
     logActivity(kind === "p" ? `حذفت ملف مهارة: ${item.name}` : `حذفت فرصة: ${item.title}`);
     setDetail(null);
-    showToast("حُذف من هذا الجهاز.");
+    showToast("حُذف من هذا الجهاز.", false, {
+      label: "تراجع",
+      run: () => {
+        if (kind === "p") commit(setProfiles, LS_KEYS.profiles, prevProfiles);
+        else commit(setOpportunities, LS_KEYS.opportunities, prevOpps);
+        if (saveLocal(LS_KEYS.favorites, prevFavorites)) setFavorites(prevFavorites);
+        setToast(null);
+        showToast("استُعيد المحذوف.");
+      },
+    });
   }
 
   function clearAllData() {
@@ -507,14 +595,14 @@ export default function App() {
       }
     });
     setProfiles([]); setOpportunities([]); setApplications([]);
-    setMentorRequests([]); setActivity([]); setFavorites([]); setRecent([]); setCompareIds([]);
+    setMentorRequests([]); setActivity([]); setFavorites([]); setRecent([]); setCompareIds([]); setSavedSearches([]);
     showToast("تم مسح بياناتك التجريبية من هذا المتصفح.");
   }
 
   function exportData() {
     const payload = {
       app: "shwfny", version: 4, exportedAt: new Date().toISOString(),
-      profiles, opportunities, applications, mentorRequests, favorites, activity, recent,
+      profiles, opportunities, applications, mentorRequests, favorites, activity, recent, savedSearches,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -526,6 +614,20 @@ export default function App() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast("نُزّلت نسختك الاحتياطية. احفظها في مكان آمن.");
+  }
+
+  function exportTrackerCsv() {
+    if (!applications.length) return showToast("لا طلبات تقديم لتصديرها بعد.", true);
+    const blob = new Blob([trackerCsv(applications)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `shwfny-applications-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast("نُزّل جدول طلباتك CSV.");
   }
 
   async function importData(file) {
@@ -551,6 +653,7 @@ export default function App() {
       favorites: normalizeFavorites(data.favorites),
       activity: normalizeActivity(data.activity),
       recent: normalizeRecent(data.recent),
+      savedSearches: normalizeSavedSearches(data.savedSearches),
     };
     const ok =
       saveLocal(LS_KEYS.profiles, next.profiles) &&
@@ -559,11 +662,12 @@ export default function App() {
       saveLocal(LS_KEYS.mentorRequests, next.mentorRequests) &&
       saveLocal(LS_KEYS.favorites, next.favorites) &&
       saveLocal(LS_KEYS.activity, next.activity) &&
-      saveLocal(LS_KEYS.recent, next.recent);
+      saveLocal(LS_KEYS.recent, next.recent) &&
+      saveLocal(LS_KEYS.savedSearches, next.savedSearches);
     if (!ok) return showToast(SAVE_ERROR, true);
     setProfiles(next.profiles); setOpportunities(next.opportunities);
     setApplications(next.applications); setMentorRequests(next.mentorRequests);
-    setFavorites(next.favorites); setRecent(next.recent);
+    setFavorites(next.favorites); setRecent(next.recent); setSavedSearches(next.savedSearches);
     logActivity("استوردت نسخة احتياطية من بياناتك", next.activity);
     showToast("استُوردت بياناتك بنجاح.");
   }
@@ -768,6 +872,7 @@ export default function App() {
               عرض {filteredTalents.length} من {allProfiles.length}{" "}
               {arabicCountLabel(allProfiles.length, "ملف مهارة", "ملفي مهارة", "ملفات مهارة", "ملف مهارة")}
             </p>
+            {renderSavedSearches("talents")}
             <div className="cards-grid">
               {filteredTalents.slice(0, talentVisible).map((p) => (
                 <TalentCard
@@ -883,6 +988,7 @@ export default function App() {
               عرض {filteredOpps.length} من {allOpportunities.length}{" "}
               {arabicCountLabel(allOpportunities.length, "فرصة", "فرصتين", "فرص", "فرصة")}
             </p>
+            {renderSavedSearches("opportunities")}
             {matchProfile && (
               <p className="form-hint">
                 درجة التطابق محسوبة لملف «{matchProfile.name}» من المسار والمكان والمهارات
@@ -951,7 +1057,23 @@ export default function App() {
                       onChange={(e) => setApplyForm({ ...applyForm, message: e.target.value })} />
                   </div>
                 </div>
-                <button className="btn btn-primary" type="submit">أرسل الطلب</button>
+                <div className="card-actions">
+                  <button className="btn btn-primary" type="submit">أرسل الطلب</button>
+                  <button className="btn btn-ghost" type="button" disabled={!matchProfile}
+                    onClick={() => {
+                      const opp = allOpportunities.find(
+                        (o) => o.id === (applyForm.opportunityId || allOpportunities[0]?.id)
+                      );
+                      setApplyForm((f) => ({
+                        ...f,
+                        name: f.name || matchProfile.name,
+                        message: applicationDraft(matchProfile, opp),
+                      }));
+                      showToast("وُلّدت مسودة تقديم من ملفك. راجعها وعدّلها قبل الإرسال.");
+                    }}>
+                    ✎ ولّد مسودة من ملفي
+                  </button>
+                </div>
                 <p className="form-hint">في هذا النموذج التجريبي يُحفظ طلبك في متصفحك فقط ولا يُرسل إلى جهة حقيقية.</p>
               </form>
             </div>
@@ -1210,6 +1332,28 @@ export default function App() {
               );
             })()}
 
+            {matchProfile && (
+              <div className="panel">
+                <h3>خارطة تطوير مهارات «{matchProfile.name}»</h3>
+                <p className="form-hint">
+                  مهارات تطلبها فرص مسارك الحالي ولا تظهر في ملفك بعد، مرتبة بالأكثر طلباً.
+                  تعلّم واحدة وأضف نموذج عمل لها لترتفع درجة تطابقك.
+                </p>
+                {skillGaps(matchProfile, allOpportunities).length ? (
+                  <div className="tags">
+                    {skillGaps(matchProfile, allOpportunities).map((gap) => (
+                      <span className="tag" key={gap.skill}>
+                        {gap.skill} · مطلوبة في {gap.demand}{" "}
+                        {arabicCountLabel(gap.demand, "فرصة", "فرصتين", "فرص", "فرصة")}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="empty-state">لا فجوات واضحة: مهاراتك تغطي ما تطلبه فرص مسارك الحالية.</p>
+                )}
+              </div>
+            )}
+
             <div className="panel">
               <h3>متابعة طلباتي</h3>
               <p className="form-hint">
@@ -1285,6 +1429,9 @@ export default function App() {
                     e.target.value = "";
                   }}
                 />
+                <button className="btn btn-ghost btn-small" type="button" onClick={exportTrackerCsv}>
+                  تصدير طلباتي CSV
+                </button>
                 <button className="btn btn-ghost btn-small" type="button"
                   onClick={() => window.print()}>
                   طباعة ملخصي
@@ -1327,7 +1474,7 @@ export default function App() {
             حقيقي أو حسابات مستخدمين حقيقية بعد.
           </p>
           <p className="footer-note">
-            شوفني v5 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
+            شوفني v6 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
           </p>
         </div>
       </footer>
@@ -1490,7 +1637,12 @@ export default function App() {
 
       {toast && (
         <div className={`toast${toast.isError ? " error" : ""}`} role="status" aria-live="polite">
-          {toast.message}
+          <span>{toast.message}</span>
+          {toast.action && (
+            <button className="toast-action" type="button" onClick={toast.action.run}>
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </>

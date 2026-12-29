@@ -11,6 +11,10 @@ import {
   profileCompleteness,
   matchScore,
   normalizeRecent,
+  skillGaps,
+  applicationDraft,
+  trackerCsv,
+  normalizeSavedSearches,
 } from "./utils.js";
 
 describe("Arabic search", () => {
@@ -114,5 +118,35 @@ describe("profile completeness and matching", () => {
       { kind: "junk", id: "x", title: "ب" },
     ]);
     assert.equal(out.length, 1);
+  });
+});
+
+describe("v6 helpers", () => {
+  it("finds skill gaps by demand in same track", () => {
+    const profile = { track: "media", skills: ["مونتاج"] };
+    const opps = [
+      { track: "media", title: "تصميم هوية بصرية", desc: "شعار وتصميم" },
+      { track: "media", title: "هوية بصرية لمتجر", desc: "تصميم منشورات" },
+      { track: "solar", title: "بطاريات", desc: "صيانة بطاريات" },
+    ];
+    const gaps = skillGaps(profile, opps);
+    assert.ok(gaps.length >= 1);
+    assert.ok(gaps.every((g) => g.skill !== "بطاريات"));
+    assert.ok(gaps[0].demand >= gaps[gaps.length - 1].demand);
+  });
+  it("drafts an application from profile and opportunity", () => {
+    const text = applicationDraft(
+      { name: "نور", title: "مونتيرة", city: "دمشق", skills: ["مونتاج"], sample: "12 فيديو", link: "" },
+      { title: "مونتاج فيديو", org: "متجر" }
+    );
+    assert.ok(text.includes("نور") && text.includes("مونتاج فيديو") && text.includes("12 فيديو"));
+  });
+  it("exports tracker as escaped CSV with BOM", () => {
+    const csv = trackerCsv([{ opportunityTitle: 'فرصة "أ"', name: "سامر", contact: "a@b.co", status: "sent", at: "2026-12-29", message: "مرحباً" }]);
+    assert.ok(csv.startsWith("\uFEFF"));
+    assert.ok(csv.includes('""أ""') && csv.includes("أُرسل"));
+  });
+  it("normalizes saved searches", () => {
+    assert.equal(normalizeSavedSearches([{ kind: "talents", label: "مونتاج", filter: {} }, { kind: "x", label: "y" }]).length, 1);
   });
 });
