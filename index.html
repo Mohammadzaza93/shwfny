@@ -4,10 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="شوفني — منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
+  <meta name="theme-color" content="#0e7a5f">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_SY">
+  <meta property="og:site_name" content="شوفني">
+  <meta property="og:title" content="شوفني | مهارتك تُرى وتُثبت">
+  <meta property="og:description" content="منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="شوفني | مهارتك تُرى وتُثبت">
+  <meta name="twitter:description" content="منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
   <title>شوفني | مهارتك تُرى وتُثبت</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <noscript><p class="noscript-notice">«شوفني» يحتاج تفعيل JavaScript لعرض المواهب والفرص والنماذج. فعّله في متصفحك ثم حدّث الصفحة.</p></noscript>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 
   <header class="site-header">
@@ -106,7 +117,11 @@
           <p>مهام تجريبية مدفوعة، تدريب مهني، عمل محلي وعن بُعد. الفرص الافتتاحية تجريبية.</p>
         </div>
 
-        <form class="filters" id="opportunity-filters" aria-label="تصفية الفرص">
+        <form class="filters" id="opportunity-filters" aria-label="بحث وتصفية الفرص">
+          <div class="field field-grow">
+            <label for="opp-search">ابحث في الفرص</label>
+            <input type="search" id="opp-search" placeholder="مثال: مونتاج، حمص، صيانة…" autocomplete="off">
+          </div>
           <div class="field">
             <label for="opp-type">نوع الفرصة</label>
             <select id="opp-type">
@@ -180,7 +195,7 @@
               </div>
               <div class="field">
                 <label for="profile-city">المدينة</label>
-                <input type="text" id="profile-city" required maxlength="40" placeholder="مثال: حمص">
+                <input type="text" id="profile-city" required maxlength="40" placeholder="مثال: حمص" list="cities">
               </div>
             </div>
             <div class="field">
@@ -226,10 +241,10 @@
               </div>
               <div class="field">
                 <label for="opp-city">المكان</label>
-                <input type="text" id="opp-city" required maxlength="40" placeholder="مدينة أو: عن بُعد">
+                <input type="text" id="opp-city" required maxlength="40" placeholder="مدينة أو: عن بُعد" list="cities-remote">
               </div>
               <div class="field">
-                <label for="opp-pay">الأجر / المقابل</label>
+                <label for="opp-pay">الأجر / المقابل (مبلغ رقمي واضح)</label>
                 <input type="text" id="opp-pay" required maxlength="60" placeholder="مثال: 25$ للمهمة">
               </div>
             </div>
@@ -303,13 +318,14 @@
         </div>
 
         <div class="panel trust-panel">
-          <h3>الثقة والسلامة</h3>
+          <h3>الثقة والسلامة — سياستنا عند الإطلاق</h3>
+          <p class="form-hint">تنبيه صريح: في هذا النموذج التجريبي لا يوجد بعد تحقق من الهوية ولا إشراف ولا دفع حقيقي، وكل ما تنشره يبقى في متصفحك. القواعد التالية هي ما سنفرضه عند الإطلاق الحقيقي، لا ما يعمل اليوم:</p>
           <ul class="trust-list">
-            <li><strong>مهام مدفوعة فقط:</strong> تُمنع المهام التجريبية الطويلة غير المدفوعة؛ التجربة الصغيرة لها أجر واضح قبل البدء.</li>
-            <li><strong>تحقق من أصحاب العمل:</strong> لا تُنشر الفرص إلا بعد التحقق من هوية الجهة وجدّيتها.</li>
-            <li><strong>ناتج محدد ومعيار قبول:</strong> كل مهمة تصف المطلوب تسليمه وكيف سيُقيَّم، حتى لا يضيع جهد أحد.</li>
-            <li><strong>تقييم متبادل:</strong> الشاب وصاحب العمل يقيّمان بعضهما بعد كل مهمة، ويظهر التقييم في السجل.</li>
-            <li><strong>إبلاغ وحماية:</strong> أي طلب دفع مقابل التوظيف أو عمل بلا أجر يُبلَّغ عنه ويُحظر صاحبه.</li>
+            <li><strong>مهام مدفوعة فقط:</strong> ستُمنع المهام التجريبية الطويلة غير المدفوعة؛ التجربة الصغيرة سيكون لها أجر رقمي واضح قبل البدء.</li>
+            <li><strong>تحقق من أصحاب العمل:</strong> لن تُنشر الفرص إلا بعد التحقق من هوية الجهة وجدّيتها ومراجعة الفرصة.</li>
+            <li><strong>ناتج محدد ومعيار قبول:</strong> كل مهمة ستصف المطلوب تسليمه وكيف سيُقيَّم، حتى لا يضيع جهد أحد.</li>
+            <li><strong>تقييم متبادل:</strong> الشاب وصاحب العمل سيقيّمان بعضهما بعد كل مهمة منجزة وموثقة، ويظهر التقييم في السجل.</li>
+            <li><strong>إبلاغ وحماية:</strong> أي طلب دفع مقابل التوظيف أو عمل بلا أجر سيُبلَّغ عنه ويُحظر صاحبه.</li>
           </ul>
         </div>
       </div>
@@ -339,6 +355,26 @@
       <p class="footer-note">نموذج أولي تجريبي للتحقق من الفكرة. البيانات الافتتاحية تجريبية، ولا يوجد دفع حقيقي أو حسابات مستخدمين حقيقية بعد.</p>
     </div>
   </footer>
+
+  <datalist id="cities">
+    <option value="دمشق"></option><option value="ريف دمشق"></option>
+    <option value="حلب"></option><option value="حمص"></option>
+    <option value="حماة"></option><option value="اللاذقية"></option>
+    <option value="طرطوس"></option><option value="إدلب"></option>
+    <option value="درعا"></option><option value="السويداء"></option>
+    <option value="دير الزور"></option><option value="الرقة"></option>
+    <option value="الحسكة"></option><option value="القنيطرة"></option>
+  </datalist>
+  <datalist id="cities-remote">
+    <option value="عن بُعد"></option><option value="دمشق"></option>
+    <option value="ريف دمشق"></option><option value="حلب"></option>
+    <option value="حمص"></option><option value="حماة"></option>
+    <option value="اللاذقية"></option><option value="طرطوس"></option>
+    <option value="إدلب"></option><option value="درعا"></option>
+    <option value="السويداء"></option><option value="دير الزور"></option>
+    <option value="الرقة"></option><option value="الحسكة"></option>
+    <option value="القنيطرة"></option>
+  </datalist>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
