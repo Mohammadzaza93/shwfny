@@ -374,3 +374,50 @@ html[data-theme="dark"] .btn.is-fav { color: #f0c078; }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
   .hero-card { transform: none; }
 }
+
+/* ===== v3: تفاصيل ومتابعة وطباعة ===== */
+.load-more-wrap { text-align: center; margin-top: 1.4rem; }
+.detail-dialog {
+  border: 1px solid var(--border); border-radius: 20px;
+  background: var(--surface); color: var(--text);
+  width: min(560px, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem);
+  padding: 1.8rem; box-shadow: var(--shadow-lg); overflow: auto;
+}
+.detail-dialog::backdrop { background: rgba(10, 18, 14, .55); backdrop-filter: blur(4px); }
+.detail-dialog h2 { margin: .2rem 0 .4rem; font-size: 1.6rem; line-height: 1.4; }
+.detail-dialog .subtitle { color: var(--muted); margin: 0 0 1rem; }
+.detail-dialog .badges, .detail-dialog .tags { margin-block: .8rem; }
+.detail-pay { font-size: 1.25rem; margin: .4rem 0; }
+.dialog-close {
+  position: sticky; top: 0; float: inline-start;
+  width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 1rem; display: grid; place-items: center;
+}
+.dialog-close:hover { border-color: var(--danger); color: var(--danger); }
+
+.tracker-list { display: grid; gap: .7rem; margin-top: 1rem; }
+.tracker-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .8rem; background: var(--bg); border: 1px solid var(--border);
+  border-inline-start: 5px solid var(--primary);
+  border-radius: 12px; padding: .8rem 1rem;
+}
+.tracker-item .meta { display: block; }
+.tracker-item.status-accepted { border-inline-start-color: #14a37c; }
+.tracker-item.status-rejected { border-inline-start-color: var(--danger); }
+.tracker-item.status-interview { border-inline-start-color: var(--accent); }
+.tracker-item.status-review { border-inline-start-color: #5b7bb4; }
+.tracker-status { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; }
+.tracker-status select { width: auto; padding: .45rem .7rem; }
+.data-tools { border-top: none; padding-top: .4rem; }
+
+@media print {
+  .site-header, .mobile-nav, .hero, #talents, #opportunities,
+  #create-profile, #mentors, #how, .site-footer, .toast,
+  .detail-dialog, .btn, .card-actions { display: none !important; }
+  body { background: #fff; color: #000; padding: 0; }
+  .section { padding-block: 1rem; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .panel, .stat { box-shadow: none; break-inside: avoid; }
+}

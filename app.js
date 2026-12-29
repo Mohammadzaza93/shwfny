@@ -203,6 +203,8 @@ function normalizeApplications(items) {
   return items.filter(function (a) { return a && typeof a === "object"; })
     .map(function (a) {
       return {
+        id: cleanString(a.id, 80) || makeId("user-a"),
+        status: ["sent", "review", "interview", "accepted", "rejected"].indexOf(a.status) !== -1 ? a.status : "sent",
         opportunityId: cleanString(a.opportunityId, 80),
         opportunityTitle: cleanString(a.opportunityTitle, 90),
         name: cleanString(a.name, 60),
@@ -422,11 +424,16 @@ function profileCard(p) {
     '<div class="card-foot"><span class="meta">' + escapeHtml(TRACKS[p.track] || "") + "</span><span>" + rating + "</span></div>" +
     '<div class="card-actions">' +
       '<button class="btn btn-ghost btn-small' + (fav ? " is-fav" : "") + '" type="button" data-fav-profile="' + escapeHtml(p.id) + '" aria-pressed="' + fav + '">' + (fav ? "♥ محفوظ" : "♡ احفظ") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-detail-profile="' + escapeHtml(p.id) + '">التفاصيل</button>' +
       '<button class="btn btn-ghost btn-small" type="button" data-share-profile="' + escapeHtml(p.id) + '">مشاركة</button>' +
       (p.demo ? "" : '<button class="btn btn-ghost btn-small btn-danger" type="button" data-delete-profile="' + escapeHtml(p.id) + '">حذف ملفي</button>') +
     "</div>" +
   "</article>";
 }
+
+const PAGE_SIZE = 9;
+let talentVisible = PAGE_SIZE;
+let oppVisible = PAGE_SIZE;
 
 function renderTalents() {
   const query = document.getElementById("talent-search").value;
@@ -444,7 +451,9 @@ function renderTalents() {
   const sort = document.getElementById("talent-sort").value;
   if (sort === "rating") filtered.sort(function (a, b) { return (b.rating || 0) - (a.rating || 0); });
   if (sort === "tasks") filtered.sort(function (a, b) { return (b.tasks || 0) - (a.tasks || 0); });
-  document.getElementById("talent-grid").innerHTML = filtered.map(profileCard).join("");
+  document.getElementById("talent-grid").innerHTML =
+    filtered.slice(0, talentVisible).map(profileCard).join("");
+  document.getElementById("talent-more").hidden = filtered.length <= talentVisible;
   document.getElementById("talent-empty").hidden = filtered.length > 0;
   document.getElementById("talent-count").textContent =
     "عرض " + filtered.length + " من " + allProfiles().length + " " +
@@ -478,21 +487,38 @@ function opportunityCard(o) {
       '<button class="btn btn-primary btn-small" type="button" data-apply="' + escapeHtml(o.id) + '">قدّم الآن</button></div>' +
     '<div class="card-actions">' +
       '<button class="btn btn-ghost btn-small' + (fav ? " is-fav" : "") + '" type="button" data-fav-opp="' + escapeHtml(o.id) + '" aria-pressed="' + fav + '">' + (fav ? "♥ محفوظة" : "♡ احفظ") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-detail-opp="' + escapeHtml(o.id) + '">التفاصيل</button>' +
       '<button class="btn btn-ghost btn-small" type="button" data-share-opp="' + escapeHtml(o.id) + '">مشاركة</button>' +
       (o.demo ? "" : '<button class="btn btn-ghost btn-small btn-danger" type="button" data-delete-opp="' + escapeHtml(o.id) + '">حذف فرصتي</button>') +
     "</div>" +
   "</article>";
 }
 
+function renderOppCityOptions() {
+  const select = document.getElementById("opp-city-filter");
+  const current = select.value;
+  const cities = [];
+  allOpportunities().forEach(function (o) {
+    if (o.city && cities.indexOf(o.city) === -1) cities.push(o.city);
+  });
+  select.innerHTML = '<option value="">كل الأماكن</option>' + cities.map(function (c) {
+    return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>";
+  }).join("");
+  select.value = cities.indexOf(current) !== -1 ? current : "";
+}
+
 function renderOpportunities() {
+  renderOppCityOptions();
   const type = document.getElementById("opp-type").value;
   const track = document.getElementById("opp-track").value;
+  const city = document.getElementById("opp-city-filter").value;
   const query = document.getElementById("opp-search").value;
   const favOnly = document.getElementById("opp-fav-only").checked;
   const filtered = allOpportunities().filter(function (o) {
     if (favOnly && !isFavorite("o", o.id)) return false;
     if (type && o.type !== type) return false;
     if (track && o.track !== track) return false;
+    if (city && o.city !== city) return false;
     const haystack = [o.title, o.org, o.city, o.desc, o.pay,
       OPP_TYPES[o.type] || "", TRACKS[o.track] || ""].join(" ");
     return matchesSearch(haystack, query);
@@ -504,7 +530,9 @@ function renderOpportunities() {
     };
     filtered.sort(function (a, b) { return payValue(b) - payValue(a); });
   }
-  document.getElementById("opp-grid").innerHTML = filtered.map(opportunityCard).join("");
+  document.getElementById("opp-grid").innerHTML =
+    filtered.slice(0, oppVisible).map(opportunityCard).join("");
+  document.getElementById("opp-more").hidden = filtered.length <= oppVisible;
   document.getElementById("opp-empty").hidden = filtered.length > 0;
   document.getElementById("opp-count").textContent =
     "عرض " + filtered.length + " من " + allOpportunities().length + " " +
@@ -562,6 +590,37 @@ function renderDashboard() {
     return "<li>" + escapeHtml(a.text) + '<span class="when">' + escapeHtml(when) + "</span></li>";
   }).join("");
   document.getElementById("activity-empty").hidden = state.activity.length > 0;
+  renderTracker();
+}
+
+const APP_STATUSES = {
+  sent: "أُرسل", review: "قيد المراجعة", interview: "مقابلة",
+  accepted: "مقبول", rejected: "مرفوض"
+};
+
+function renderTracker() {
+  const list = document.getElementById("applications-list");
+  list.innerHTML = state.applications.map(function (a) {
+    const options = Object.keys(APP_STATUSES).map(function (key) {
+      return '<option value="' + key + '"' + (a.status === key ? " selected" : "") + ">" +
+        APP_STATUSES[key] + "</option>";
+    }).join("");
+    return '<div class="tracker-item status-' + escapeHtml(a.status) + '">' +
+      "<div><strong>" + escapeHtml(a.opportunityTitle || "فرصة") + "</strong>" +
+      '<span class="meta">قدّمت باسم ' + escapeHtml(a.name) + " · " +
+      escapeHtml(new Date(a.at).toLocaleDateString("ar-SY")) + "</span></div>" +
+      '<label class="tracker-status">الحالة <select data-app-status="' + escapeHtml(a.id) +
+      '" aria-label="حالة التقديم إلى ' + escapeHtml(a.opportunityTitle || "الفرصة") + '">' +
+      options + "</select></label></div>";
+  }).join("");
+  document.getElementById("applications-empty").hidden = state.applications.length > 0;
+
+  document.getElementById("mentor-requests-list").innerHTML =
+    state.mentorRequests.map(function (r) {
+      return '<div class="tracker-item"><div><strong>طلب إرشاد: ' +
+        escapeHtml(r.mentorName || "مرشد") + '</strong><span class="meta">' +
+        escapeHtml(r.goal) + "</span></div></div>";
+    }).join("");
 }
 
 function refreshAll() {
@@ -621,12 +680,24 @@ const SAVE_ERROR = "تعذّر الحفظ في هذا المتصفح (قد يك�
 
 function value(id) { return document.getElementById(id).value.trim(); }
 
-document.getElementById("talent-filters").addEventListener("input", renderTalents);
+document.getElementById("talent-filters").addEventListener("input", function () {
+  talentVisible = PAGE_SIZE; renderTalents();
+});
+document.getElementById("talent-more").addEventListener("click", function () {
+  talentVisible += PAGE_SIZE; renderTalents();
+});
 document.getElementById("talent-filters").addEventListener("submit", function (e) { e.preventDefault(); });
-document.getElementById("opportunity-filters").addEventListener("input", renderOpportunities);
+document.getElementById("opportunity-filters").addEventListener("input", function () {
+  oppVisible = PAGE_SIZE; renderOpportunities();
+});
+document.getElementById("opp-more").addEventListener("click", function () {
+  oppVisible += PAGE_SIZE; renderOpportunities();
+});
 document.getElementById("opportunity-filters").addEventListener("submit", function (e) { e.preventDefault(); });
 
 document.getElementById("talent-grid").addEventListener("click", function (e) {
+  const detailBtn = e.target.closest("[data-detail-profile]");
+  if (detailBtn) { openProfileDetail(detailBtn.getAttribute("data-detail-profile")); return; }
   const favBtn = e.target.closest("[data-fav-profile]");
   if (favBtn) {
     if (toggleFavorite("p", favBtn.getAttribute("data-fav-profile"))) {
@@ -658,6 +729,8 @@ document.getElementById("talent-grid").addEventListener("click", function (e) {
 });
 
 document.getElementById("opp-grid").addEventListener("click", function (e) {
+  const detailBtn = e.target.closest("[data-detail-opp]");
+  if (detailBtn) { openOpportunityDetail(detailBtn.getAttribute("data-detail-opp")); return; }
   const favBtn = e.target.closest("[data-fav-opp]");
   if (favBtn) {
     if (toggleFavorite("o", favBtn.getAttribute("data-fav-opp"))) {
@@ -747,6 +820,7 @@ document.getElementById("profile-form").addEventListener("submit", function (e) 
     return;
   }
   logActivity("أنشأت ملف مهارة: " + profile.name + " (" + profile.title + ")");
+  clearDraft("profile-form");
   e.target.reset();
   refreshAll();
   toast("تم نشر ملفك! ظهر الآن في قسم المواهب.");
@@ -787,6 +861,7 @@ document.getElementById("opportunity-form").addEventListener("submit", function 
     return;
   }
   logActivity("نشرت فرصة: " + opp.title);
+  clearDraft("opportunity-form");
   e.target.reset();
   refreshAll();
   toast("تم نشر الفرصة! ظهرت الآن في قسم الفرص.");
@@ -813,6 +888,7 @@ document.getElementById("apply-form").addEventListener("submit", function (e) {
     return;
   }
   state.applications.unshift({
+    id: makeId("user-a"), status: "sent",
     opportunityId: oppId,
     opportunityTitle: opp ? opp.title : "",
     name: value("apply-name"),
@@ -881,6 +957,257 @@ document.getElementById("clear-data").addEventListener("click", function () {
   state.mentorRequests = []; state.activity = []; state.favorites = [];
   refreshAll();
   toast("تم مسح بياناتك التجريبية من هذا المتصفح.");
+});
+
+/* ===== v3: تفاصيل، متابعة، بيانات، مسودات، PWA ===== */
+function openDialog(html) {
+  const dialog = document.getElementById("detail-dialog");
+  document.getElementById("detail-content").innerHTML = html;
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+function closeDialog() {
+  const dialog = document.getElementById("detail-dialog");
+  if (typeof dialog.close === "function" && dialog.open) dialog.close();
+  else dialog.removeAttribute("open");
+}
+document.getElementById("detail-close").addEventListener("click", closeDialog);
+document.getElementById("detail-dialog").addEventListener("click", function (e) {
+  if (e.target === e.currentTarget) closeDialog();
+});
+
+function openProfileDetail(id) {
+  const p = allProfiles().find(function (x) { return x.id === id; });
+  if (!p) return;
+  const fav = isFavorite("p", p.id);
+  openDialog(
+    '<p class="eyebrow">' + escapeHtml(TRACKS[p.track] || "") + (p.demo ? " · ملف تجريبي" : " · ملفك") + "</p>" +
+    '<h2 id="detail-title">' + escapeHtml(p.name) + "</h2>" +
+    '<p class="subtitle">' + escapeHtml(p.title) + " · " + escapeHtml(p.city) + "</p>" +
+    '<div class="badges">' + (p.badges || []).map(function (b) {
+      return '<span class="badge">✓ ' + escapeHtml(b) + "</span>";
+    }).join("") + "</div>" +
+    '<div class="sample"><strong>نموذج عمل</strong>' + escapeHtml(p.sample) +
+      (p.link ? '<a class="sample-link" href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener noreferrer">عرض نموذج العمل ↗</a>' : "") +
+    "</div>" +
+    '<div class="tags">' + (p.skills || []).map(function (s) {
+      return '<span class="tag">' + escapeHtml(s) + "</span>";
+    }).join("") + "</div>" +
+    '<p class="meta">' + (p.rating
+      ? "التقييم ★ " + Number(p.rating).toFixed(1) + " · " + (p.tasks || 0) + " مهمة منجزة"
+      : "ملف جديد بانتظار أول مهمة مدفوعة") + "</p>" +
+    '<div class="card-actions">' +
+      '<button class="btn btn-primary btn-small" type="button" data-dialog-fav-profile="' + escapeHtml(p.id) + '">' + (fav ? "♥ محفوظ" : "♡ احفظ الملف") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-dialog-share-profile="' + escapeHtml(p.id) + '">مشاركة</button>' +
+    "</div>"
+  );
+}
+
+function openOpportunityDetail(id) {
+  const o = allOpportunities().find(function (x) { return x.id === id; });
+  if (!o) return;
+  const fav = isFavorite("o", o.id);
+  openDialog(
+    '<p class="eyebrow">' + escapeHtml(OPP_TYPES[o.type] || "") + (o.demo ? " · فرصة تجريبية" : " · فرصتك") + "</p>" +
+    '<h2 id="detail-title">' + escapeHtml(o.title) + "</h2>" +
+    '<p class="subtitle">' + escapeHtml(o.org) + " · " + escapeHtml(o.city) + " · " + escapeHtml(TRACKS[o.track] || "") + "</p>" +
+    '<p class="pay detail-pay">' + escapeHtml(o.pay) + "</p>" +
+    "<p>" + escapeHtml(o.desc) + "</p>" +
+    '<p class="form-hint">تذكير بالسياسة عند الإطلاق: مهمة محددة الناتج، أجر واضح قبل البدء، ومعيار قبول متفق عليه.</p>' +
+    '<div class="card-actions">' +
+      '<button class="btn btn-primary btn-small" type="button" data-dialog-apply="' + escapeHtml(o.id) + '">قدّم الآن</button>' +
+      '<button class="btn btn-ghost btn-small" type="button" data-dialog-fav-opp="' + escapeHtml(o.id) + '">' + (fav ? "♥ محفوظة" : "♡ احفظ الفرصة") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-dialog-share-opp="' + escapeHtml(o.id) + '">مشاركة</button>' +
+    "</div>"
+  );
+}
+
+document.getElementById("detail-content").addEventListener("click", function (e) {
+  const favP = e.target.closest("[data-dialog-fav-profile]");
+  if (favP) {
+    const id = favP.getAttribute("data-dialog-fav-profile");
+    if (toggleFavorite("p", id)) { renderTalents(); renderDashboard(); openProfileDetail(id); }
+    return;
+  }
+  const favO = e.target.closest("[data-dialog-fav-opp]");
+  if (favO) {
+    const id = favO.getAttribute("data-dialog-fav-opp");
+    if (toggleFavorite("o", id)) { renderOpportunities(); renderDashboard(); openOpportunityDetail(id); }
+    return;
+  }
+  const shareP = e.target.closest("[data-dialog-share-profile]");
+  if (shareP) {
+    const p = allProfiles().find(function (x) { return x.id === shareP.getAttribute("data-dialog-share-profile"); });
+    if (p) shareItem("شوفني | " + p.name, p.name + " — " + p.title + " (" + p.city + ") على «شوفني».", "#talent-" + p.id);
+    return;
+  }
+  const shareO = e.target.closest("[data-dialog-share-opp]");
+  if (shareO) {
+    const o = allOpportunities().find(function (x) { return x.id === shareO.getAttribute("data-dialog-share-opp"); });
+    if (o) shareItem("شوفني | " + o.title, o.title + " — " + o.org + "، الأجر: " + o.pay, "#opp-" + o.id);
+    return;
+  }
+  const apply = e.target.closest("[data-dialog-apply]");
+  if (apply) {
+    closeDialog();
+    document.getElementById("apply-opportunity").value = apply.getAttribute("data-dialog-apply");
+    scrollToEl(document.getElementById("apply-panel"));
+    document.getElementById("apply-name").focus({ preventScroll: true });
+  }
+});
+
+/* متابعة حالة التقديم */
+document.getElementById("applications-list").addEventListener("change", function (e) {
+  const select = e.target.closest("[data-app-status]");
+  if (!select) return;
+  const app = state.applications.find(function (a) {
+    return a.id === select.getAttribute("data-app-status");
+  });
+  if (!app) return;
+  const previous = app.status;
+  app.status = select.value;
+  if (!save(LS_KEYS.applications, state.applications)) {
+    app.status = previous;
+    toast(SAVE_ERROR, true);
+    renderTracker();
+    return;
+  }
+  logActivity("حدّثت حالة تقديمك إلى «" + (app.opportunityTitle || "فرصة") + "»: " + APP_STATUSES[app.status]);
+  renderDashboard();
+  toast("حُدّثت حالة التقديم: " + APP_STATUSES[app.status]);
+});
+
+/* تصدير واستيراد وطباعة */
+document.getElementById("export-data").addEventListener("click", function () {
+  const payload = {
+    app: "shwfny", version: 3, exportedAt: new Date().toISOString(),
+    profiles: state.profiles, opportunities: state.opportunities,
+    applications: state.applications, mentorRequests: state.mentorRequests,
+    favorites: state.favorites, activity: state.activity
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "shwfny-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  toast("نُزّلت نسختك الاحتياطية. احفظها في مكان آمن.");
+});
+
+document.getElementById("import-data").addEventListener("click", function () {
+  document.getElementById("import-file").click();
+});
+document.getElementById("import-file").addEventListener("change", function (e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (file.size > 1024 * 1024) {
+    toast("الملف كبير جداً. نسخة شوفني الاحتياطية يجب أن تكون أصغر من 1MB.", true);
+    return;
+  }
+  file.text().then(function (text) {
+    let data;
+    try { data = JSON.parse(text); } catch (err) {
+      toast("الملف ليس JSON صالحاً.", true);
+      return;
+    }
+    if (!data || data.app !== "shwfny") {
+      toast("هذا الملف ليس نسخة احتياطية من شوفني.", true);
+      return;
+    }
+    if (!window.confirm("سيستبدل الاستيراد بياناتك الحالية على هذا الجهاز. متأكد؟")) return;
+    state.profiles = normalizeProfiles(Array.isArray(data.profiles) ? data.profiles : []);
+    state.opportunities = normalizeOpportunities(Array.isArray(data.opportunities) ? data.opportunities : []);
+    state.applications = normalizeApplications(Array.isArray(data.applications) ? data.applications : []);
+    state.mentorRequests = normalizeMentorRequests(Array.isArray(data.mentorRequests) ? data.mentorRequests : []);
+    state.favorites = cleanStringArray(data.favorites, 300, 100);
+    state.activity = normalizeActivity(Array.isArray(data.activity) ? data.activity : []);
+    const ok = save(LS_KEYS.profiles, state.profiles) &&
+      save(LS_KEYS.opportunities, state.opportunities) &&
+      save(LS_KEYS.applications, state.applications) &&
+      save(LS_KEYS.mentorRequests, state.mentorRequests) &&
+      save(LS_KEYS.favorites, state.favorites) &&
+      save(LS_KEYS.activity, state.activity);
+    if (!ok) { toast(SAVE_ERROR, true); return; }
+    logActivity("استوردت نسخة احتياطية من بياناتك");
+    refreshAll();
+    toast("استُوردت بياناتك بنجاح.");
+  }).catch(function () {
+    toast("تعذّرت قراءة الملف.", true);
+  });
+});
+
+document.getElementById("print-summary").addEventListener("click", function () {
+  if (typeof window.print === "function") window.print();
+});
+
+/* مسودات النماذج: لا يضيع ما كتبته إن أغلقت الصفحة */
+const DRAFT_KEY = "shwfny_drafts";
+const DRAFT_FORMS = {
+  "profile-form": ["profile-name", "profile-track", "profile-city", "profile-title",
+    "profile-skills", "profile-sample", "profile-link"],
+  "opportunity-form": ["opp-title", "opp-form-type", "opp-form-track", "opp-city",
+    "opp-pay", "opp-org", "opp-desc"]
+};
+function readDrafts() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (e) { return {}; }
+}
+function clearDraft(formId) {
+  const drafts = readDrafts();
+  delete drafts[formId];
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { /* تجاهل */ }
+}
+Object.keys(DRAFT_FORMS).forEach(function (formId) {
+  const fields = DRAFT_FORMS[formId];
+  const draft = readDrafts()[formId];
+  if (draft) {
+    fields.forEach(function (id) {
+      if (typeof draft[id] === "string" && draft[id]) {
+        document.getElementById(id).value = draft[id].slice(0, 600);
+      }
+    });
+  }
+  document.getElementById(formId).addEventListener("input", function () {
+    const drafts = readDrafts();
+    drafts[formId] = {};
+    fields.forEach(function (id) {
+      drafts[formId][id] = document.getElementById(id).value;
+    });
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { /* تجاهل */ }
+  });
+});
+
+/* PWA: عمل دون اتصال وزر تثبيت */
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator &&
+    typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* الموقع يعمل بدونه */ });
+  });
+}
+let deferredInstall = null;
+if (typeof window.addEventListener === "function") {
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredInstall = e;
+    document.getElementById("install-app").hidden = false;
+  });
+}
+document.getElementById("install-app").addEventListener("click", function () {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function () {
+    deferredInstall = null;
+    document.getElementById("install-app").hidden = true;
+  });
 });
 
 /* المظهر الليلي */
