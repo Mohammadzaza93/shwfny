@@ -476,7 +476,7 @@ export default function App() {
       ["opp-org", f.org], ["opp-desc", f.desc],
     ])) return;
     if (!isValidPay(f.pay)) {
-      return markInvalid("opp-pay", "اذكر أجراً رقمياً موجباً واضحاً، مثل: 25$ للمهمة. المهام التجريبية مدفوعة دائماً.");
+      return markInvalid("opp-pay", "اذكر أجراً رقمياً موجباً واضحاً، مثل: 3,500 ل.س للمهمة. المهام التجريبية مدفوعة دائماً.");
     }
     const opp = {
       id: makeId("user-o"), demo: false, title: f.title.trim(), type: f.type,
@@ -951,13 +951,13 @@ export default function App() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="opp-min-pay">أدنى أجر رقمي</label>
+                <label htmlFor="opp-min-pay">أدنى أجر (ل.س)</label>
                 <select id="opp-min-pay" value={oppFilter.minPay}
                   onChange={(e) => setOppFilter({ ...oppFilter, minPay: e.target.value })}>
                   <option value="">الكل</option>
-                  <option value="20">20 فأعلى</option>
-                  <option value="50">50 فأعلى</option>
-                  <option value="100">100 فأعلى</option>
+                  <option value="3000">3,000 ل.س فأعلى</option>
+                  <option value="7000">7,000 ل.س فأعلى</option>
+                  <option value="15000">15,000 ل.س فأعلى</option>
                 </select>
               </div>
               <div className="field">
@@ -1172,7 +1172,7 @@ export default function App() {
                   </div>
                   <div className="field">
                     <label htmlFor="opp-pay">الأجر / المقابل (مبلغ رقمي واضح)</label>
-                    <input type="text" required maxLength="60" placeholder="مثال: 25$ للمهمة"
+                    <input type="text" required maxLength="60" placeholder="مثال: 3,500 ل.س للمهمة"
                       {...fieldProps("opp-pay")} value={oppForm.pay}
                       onChange={(e) => setOppForm({ ...oppForm, pay: e.target.value })} />
                   </div>
@@ -1505,7 +1505,7 @@ export default function App() {
             حقيقي أو حسابات مستخدمين حقيقية بعد.
           </p>
           <p className="footer-note">
-            شوفني v8 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
+            شوفني v9 — React وNode.js وPostgreSQL، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
           </p>
         </div>
       </footer>

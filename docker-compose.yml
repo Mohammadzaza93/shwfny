@@ -1,0 +1,15 @@
+# تشغيل محلي: docker compose up -d  ثم طبّق database/schema.sql
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shwfny
+      POSTGRES_USER: shwfny
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shwfny-dev-only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - shwfny-db:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+volumes:
+  shwfny-db:
