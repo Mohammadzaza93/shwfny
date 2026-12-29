@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mohammadzaza93.github.io/shwfny/sitemap.xml

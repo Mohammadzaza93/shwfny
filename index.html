@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="شوفني — منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
   <meta name="theme-color" content="#0e7a5f">
@@ -10,21 +12,33 @@
   <meta property="og:site_name" content="شوفني">
   <meta property="og:title" content="شوفني | مهارتك تُرى وتُثبت">
   <meta property="og:description" content="منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
+  <meta property="og:url" content="https://mohammadzaza93.github.io/shwfny/">
+  <meta property="og:image" content="https://mohammadzaza93.github.io/shwfny/favicon.svg">
+  <link rel="canonical" href="https://mohammadzaza93.github.io/shwfny/">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="شوفني | مهارتك تُرى وتُثبت">
   <meta name="twitter:description" content="منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
   <title>شوفني | مهارتك تُرى وتُثبت</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <script>
-    /* تطبيق المظهر المحفوظ قبل الرسم حتى لا تومض الصفحة */
-    try {
-      var savedTheme = localStorage.getItem("shwfny_theme");
-      if (savedTheme === "dark" || savedTheme === "light") {
-        document.documentElement.setAttribute("data-theme", savedTheme);
-      }
-    } catch (e) { /* تجاهل */ }
-  </script>
+  <link rel="apple-touch-icon" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="شوفني">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "شوفني",
+    "alternateName": "Shwfny",
+    "url": "https://mohammadzaza93.github.io/shwfny/",
+    "inLanguage": "ar",
+    "description": "منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة."
+  }
+  </script>
 </head>
 <body>
   <noscript><p class="noscript-notice">«شوفني» يحتاج تفعيل JavaScript لعرض المواهب والفرص والنماذج. فعّله في متصفحك ثم حدّث الصفحة.</p></noscript>
@@ -45,6 +59,7 @@
         <a href="#how">كيف تعمل؟</a>
         <a href="#dashboard">طلباتي</a>
       </nav>
+      <button class="btn btn-ghost btn-small" id="install-app" type="button" hidden>ثبّت التطبيق</button>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="تبديل المظهر الليلي">☾</button>
       <a class="btn btn-primary btn-small" href="#create-profile">أنشئ ملفك</a>
     </div>
@@ -134,6 +149,7 @@
         <p class="results-count" id="talent-count" role="status"></p>
         <div class="cards-grid" id="talent-grid"></div>
         <p class="empty-state" id="talent-empty" hidden>لا نتائج مطابقة. جرّب كلمة أخرى أو أعد ضبط التصفية.</p>
+        <div class="load-more-wrap"><button class="btn btn-ghost" id="talent-more" type="button" hidden>عرض المزيد من المواهب</button></div>
       </div>
     </section>
 
@@ -169,6 +185,12 @@
             </select>
           </div>
           <div class="field">
+            <label for="opp-city-filter">المكان</label>
+            <select id="opp-city-filter">
+              <option value="">كل الأماكن</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="opp-sort">الترتيب</label>
             <select id="opp-sort">
               <option value="new">الأحدث أولاً</option>
@@ -185,6 +207,7 @@
         <p class="results-count" id="opp-count" role="status"></p>
         <div class="cards-grid" id="opp-grid"></div>
         <p class="empty-state" id="opp-empty" hidden>لا فرص مطابقة حالياً.</p>
+        <div class="load-more-wrap"><button class="btn btn-ghost" id="opp-more" type="button" hidden>عرض المزيد من الفرص</button></div>
 
         <div class="panel" id="apply-panel">
           <h3>التقديم إلى فرصة</h3>
@@ -384,6 +407,23 @@
         </div>
         <div class="stats-grid" id="dashboard-stats"></div>
         <div class="panel">
+          <h3>متابعة طلباتي</h3>
+          <p class="form-hint">حدّث حالة كل تقديم بنفسك لتبقى صورتك واضحة: أُرسل، قيد المراجعة، مقابلة، مقبول، أو مرفوض. كل شيء يبقى على جهازك.</p>
+          <div id="applications-list" class="tracker-list"></div>
+          <p class="empty-state" id="applications-empty">لا طلبات تقديم بعد. قدّم إلى فرصة وستظهر هنا للمتابعة.</p>
+          <div id="mentor-requests-list" class="tracker-list"></div>
+        </div>
+        <div class="panel">
+          <h3>بياناتي على هذا الجهاز</h3>
+          <p class="form-hint">صدّر نسخة احتياطية من ملفاتك وفرصك وطلباتك ومفضلتك، أو استورد نسخة سابقة، أو اطبع ملخصك. لا تُرسل أي بيانات إلى خادم.</p>
+          <div class="card-actions data-tools">
+            <button class="btn btn-ghost btn-small" id="export-data" type="button">تصدير نسخة احتياطية JSON</button>
+            <button class="btn btn-ghost btn-small" id="import-data" type="button">استيراد نسخة</button>
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+            <button class="btn btn-ghost btn-small" id="print-summary" type="button">طباعة ملخصي</button>
+          </div>
+        </div>
+        <div class="panel">
           <h3>آخر نشاطاتي</h3>
           <ul class="activity-list" id="activity-list"></ul>
           <p class="empty-state" id="activity-empty">لا نشاط بعد. أنشئ ملفاً أو قدّم إلى فرصة أو اطلب إرشاداً وستظهر هنا.</p>
@@ -397,8 +437,14 @@
     <div class="container footer-inner">
       <p><strong>شوفني</strong> — لأن الموهبة أحياناً تحتاج عيناً تراها.</p>
       <p class="footer-note">نموذج أولي تجريبي للتحقق من الفكرة. البيانات الافتتاحية تجريبية، ولا يوجد دفع حقيقي أو حسابات مستخدمين حقيقية بعد.</p>
+      <p class="footer-note">شوفني v3 — يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.</p>
     </div>
   </footer>
+
+  <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
+    <button class="dialog-close" id="detail-close" type="button" aria-label="إغلاق التفاصيل">✕</button>
+    <div id="detail-content"></div>
+  </dialog>
 
   <nav class="mobile-nav" aria-label="تنقل سريع">
     <a href="#talents"><span aria-hidden="true">◎</span>المواهب</a>
@@ -430,6 +476,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="app.js"></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
