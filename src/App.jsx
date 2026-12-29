@@ -2,9 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   TRACKS,
   OPP_TYPES,
-  DEMO_PROFILES,
-  DEMO_OPPORTUNITIES,
-  DEMO_MENTORS,
   PROBLEMS,
 } from "./data.js";
 import {
@@ -121,7 +118,7 @@ export default function App() {
   });
   const [applyForm, setApplyForm] = useState({ opportunityId: "", name: "", contact: "", message: "" });
   const [mentorForm, setMentorForm] = useState({
-    mentorId: DEMO_MENTORS[0]?.id || "", name: "", goal: "",
+    mentorId: "", name: "", goal: "",
   });
   const [invalidField, setInvalidField] = useState("");
 
@@ -550,7 +547,7 @@ export default function App() {
     e.preventDefault();
     const f = mentorForm;
     if (!requireFields([["mentor-name", f.name], ["mentor-goal", f.goal]])) return;
-    const mentor = DEMO_MENTORS.find((m) => m.id === f.mentorId);
+    // Since we removed DEMO_MENTORS, use name directly from form
     const duplicate = mentorRequests.some(
       (r) =>
         r.mentorId === f.mentorId &&
@@ -562,17 +559,16 @@ export default function App() {
       return;
     }
     const request = {
-      mentorId: f.mentorId, mentorName: mentor?.name || "",
-      name: f.name.trim(), goal: f.goal.trim(), at: new Date().toISOString(),
+      mentorId: f.mentorId, mentorName: "", name: f.name.trim(), goal: f.goal.trim(), at: new Date().toISOString(),
     };
     // Save to Supabase DB
     const newRequest = { ...request, created_at: new Date().toISOString() };
     const { data, error } = await supabase.from("mentor_requests").insert([newRequest]).select();
     if (error) throw error;
     setMentorRequests([data[0], ...mentorRequests]);
-    logActivity(`طلبت مراجعة معرض أعمال من: ${mentor?.name || ""}`);
+    logActivity(`طلبت مراجعة معرض أعمال`);
     setMentorForm({ mentorId: f.mentorId, name: "", goal: "" });
-    showToast("تم إرسال طلب الإرشاد التجريبي بنجاح.");
+    showToast("تم إرسال طلب الإرشاد بنجاح.");
   }
 
   function deleteOwn(kind, item) {
@@ -817,7 +813,7 @@ export default function App() {
               <div className="hero-stats" aria-label="أرقام المنصة التجريبية">
                 <span><strong>{allProfiles.length}</strong> ملف مهارة</span>
                 <span><strong>{allOpportunities.length}</strong> فرصة</span>
-                <span><strong>{DEMO_MENTORS.length}</strong> مرشد</span>
+                <span><strong>{mentorRequests.length > 0 ? mentorRequests.length : 0}</strong> مرشد</span>
                 <span><strong>{applications.length}</strong> طلبك على الجهاز</span>
               </div>
             </div>
