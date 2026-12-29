@@ -10,5 +10,7 @@ Thumbs.db
 *.log
 *.tmp
 
-# اعتماديات (غير مستخدمة حالياً، احتياطاً)
+# Node.js / React / Vite
 node_modules/
+dist/
+.vite/

@@ -1,0 +1,22 @@
+{
+  "name": "شوفني | مهارتك تُرى وتُثبت",
+  "short_name": "شوفني",
+  "description": "منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#0e7a5f",
+  "icons": [
+    { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" },
+    { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "المواهب", "url": "./#talents" },
+    { "name": "الفرص", "url": "./#opportunities" },
+    { "name": "أنشئ ملفك", "url": "./#create-profile" },
+    { "name": "طلباتي", "url": "./#dashboard" }
+  ]
+}
