@@ -126,27 +126,196 @@ const LS_KEYS = {
   activity: "shwfny_activity"
 };
 
-function load(key) {
+const SCHEMA_VERSION = "1";
+try { localStorage.setItem("shwfny_schema_version", SCHEMA_VERSION); } catch (e) { /* تجاهل */ }
+
+let idCounter = 0;
+function makeId(prefix) {
+  idCounter += 1;
+  return prefix + Date.now().toString(36) + "-" + idCounter + "-" +
+    Math.random().toString(36).slice(2, 8);
+}
+
+function cleanString(value, max) {
+  return String(value == null ? "" : value).trim().slice(0, max || 500);
+}
+
+function cleanStringArray(value, maxItems, maxLen) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  value.forEach(function (item) {
+    const s = cleanString(item, maxLen || 60);
+    if (s && out.indexOf(s) === -1 && out.length < (maxItems || 12)) out.push(s);
+  });
+  return out;
+}
+
+/* تطبيع البيانات المحلية: عنصر تالف أو من نسخة قديمة لا يجب أن يكسر الصفحة */
+function normalizeProfiles(items) {
+  const seen = {};
+  return items.filter(function (p) { return p && typeof p === "object"; })
+    .map(function (p) {
+      let id = cleanString(p.id, 80);
+      if (!id || seen[id]) id = makeId("user-p");
+      seen[id] = true;
+      const rating = Number(p.rating);
+      return {
+        id: id, demo: false,
+        name: cleanString(p.name, 60),
+        track: TRACKS[p.track] ? p.track : "solar",
+        city: cleanString(p.city, 40),
+        title: cleanString(p.title, 80),
+        skills: cleanStringArray(p.skills, 8, 30),
+        sample: cleanString(p.sample, 300),
+        /* ملف محلي لا يمنح نفسه شارة تحقق */
+        badges: ["بانتظار التحقق"],
+        rating: isFinite(rating) && rating > 0 ? Math.min(rating, 5) : null,
+        tasks: Math.max(0, parseInt(p.tasks, 10) || 0)
+      };
+    })
+    .filter(function (p) { return p.name && p.title; });
+}
+
+function normalizeOpportunities(items) {
+  const seen = {};
+  return items.filter(function (o) { return o && typeof o === "object"; })
+    .map(function (o) {
+      let id = cleanString(o.id, 80);
+      if (!id || seen[id]) id = makeId("user-o");
+      seen[id] = true;
+      return {
+        id: id, demo: false,
+        title: cleanString(o.title, 90),
+        type: OPP_TYPES[o.type] ? o.type : "trial",
+        track: TRACKS[o.track] ? o.track : "solar",
+        city: cleanString(o.city, 40),
+        pay: cleanString(o.pay, 60),
+        org: cleanString(o.org, 70),
+        desc: cleanString(o.desc, 500)
+      };
+    })
+    .filter(function (o) { return o.title && o.org; });
+}
+
+function normalizeApplications(items) {
+  return items.filter(function (a) { return a && typeof a === "object"; })
+    .map(function (a) {
+      return {
+        opportunityId: cleanString(a.opportunityId, 80),
+        opportunityTitle: cleanString(a.opportunityTitle, 90),
+        name: cleanString(a.name, 60),
+        contact: cleanString(a.contact, 80),
+        message: cleanString(a.message, 600),
+        at: isNaN(Date.parse(a.at)) ? new Date().toISOString() : a.at
+      };
+    })
+    .filter(function (a) { return a.opportunityId && a.name && a.contact; });
+}
+
+function normalizeMentorRequests(items) {
+  return items.filter(function (r) { return r && typeof r === "object"; })
+    .map(function (r) {
+      return {
+        mentorId: cleanString(r.mentorId, 80),
+        mentorName: cleanString(r.mentorName, 80),
+        name: cleanString(r.name, 60),
+        goal: cleanString(r.goal, 400),
+        at: isNaN(Date.parse(r.at)) ? new Date().toISOString() : r.at
+      };
+    })
+    .filter(function (r) { return r.mentorId && r.name; });
+}
+
+function normalizeActivity(items) {
+  return items.filter(function (a) { return a && typeof a === "object" && cleanString(a.text, 200); })
+    .map(function (a) {
+      return {
+        text: cleanString(a.text, 200),
+        at: isNaN(Date.parse(a.at)) ? new Date().toISOString() : a.at
+      };
+    })
+    .slice(0, 30);
+}
+
+function load(key, normalize) {
   try {
     const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return normalize(Array.isArray(parsed) ? parsed : []);
   } catch (e) {
     return [];
   }
 }
 
+/* يعيد true عند النجاح حتى لا تظهر رسالة نجاح وهمية عند امتلاء التخزين */
 function save(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* تجاهل */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 const state = {
-  profiles: load(LS_KEYS.profiles),
-  opportunities: load(LS_KEYS.opportunities),
-  applications: load(LS_KEYS.applications),
-  mentorRequests: load(LS_KEYS.mentorRequests),
-  activity: load(LS_KEYS.activity)
+  profiles: load(LS_KEYS.profiles, normalizeProfiles),
+  opportunities: load(LS_KEYS.opportunities, normalizeOpportunities),
+  applications: load(LS_KEYS.applications, normalizeApplications),
+  mentorRequests: load(LS_KEYS.mentorRequests, normalizeMentorRequests),
+  activity: load(LS_KEYS.activity, normalizeActivity)
 };
+
+/* تطبيع عربي للبحث والمقارنة: همزات وتاء مربوطة وياء وتشكيل وأرقام عربية */
+function normalizeArabic(value) {
+  return String(value == null ? "" : value)
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+    .toLowerCase()
+    .trim();
+}
+
+const SEARCH_SYNONYMS = [
+  ["مونتاج", "video editing montage"],
+  ["تصميم", "design"],
+  ["هويه بصريه", "branding logo"],
+  ["محتوي", "content"],
+  ["طاقه شمسيه", "solar"],
+  ["بطاريات", "batteries battery"],
+  ["انفرتر", "inverter"],
+  ["الكترونيات", "electronics"],
+  ["تمديدات", "wiring electrical"]
+];
+
+function matchesSearch(haystack, query) {
+  const hay = normalizeArabic(haystack);
+  const q = normalizeArabic(query);
+  if (!q) return true;
+  if (hay.indexOf(q) !== -1) return true;
+  return SEARCH_SYNONYMS.some(function (pair) {
+    const enTokens = pair[1].split(" ");
+    const queryIsEnglish = enTokens.some(function (t) { return q.indexOf(t) !== -1; });
+    const hayHasEnglish = enTokens.some(function (t) { return hay.indexOf(t) !== -1; });
+    return (queryIsEnglish && hay.indexOf(pair[0]) !== -1) ||
+           (q.indexOf(pair[0]) !== -1 && hayHasEnglish);
+  });
+}
+
+function arabicCountLabel(n, one, two, few, many) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return few;
+  return many;
+}
+
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function scrollToEl(el) {
+  if (el) el.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" });
+}
 
 function allProfiles() { return state.profiles.concat(DEMO_PROFILES); }
 function allOpportunities() { return state.opportunities.concat(DEMO_OPPORTUNITIES); }
@@ -187,7 +356,7 @@ function profileCard(p) {
     return '<span class="tag">' + escapeHtml(s) + "</span>";
   }).join("");
   const rating = p.rating
-    ? '<span class="rating">★ ' + escapeHtml(p.rating) + "</span> · " + escapeHtml(p.tasks || 0) + " مهمة منجزة"
+    ? '<span class="rating">★ ' + escapeHtml(Number(p.rating).toFixed(1)) + "</span> · " + escapeHtml(p.tasks || 0) + " مهمة منجزة"
     : '<span class="meta">ملف جديد — بانتظار أول مهمة</span>';
   return '<article class="card">' +
     '<div class="card-head">' +
@@ -205,21 +374,21 @@ function profileCard(p) {
 }
 
 function renderTalents() {
-  const query = document.getElementById("talent-search").value.trim().toLowerCase();
+  const query = document.getElementById("talent-search").value;
   const track = document.getElementById("talent-track").value;
   const city = document.getElementById("talent-city").value;
   const filtered = allProfiles().filter(function (p) {
     if (track && p.track !== track) return false;
     if (city && p.city !== city) return false;
-    if (!query) return true;
-    const haystack = [p.name, p.title, p.city, (p.skills || []).join(" "), p.sample]
-      .join(" ").toLowerCase();
-    return haystack.indexOf(query) !== -1;
+    const haystack = [p.name, p.title, p.city, (p.skills || []).join(" "),
+      (p.badges || []).join(" "), TRACKS[p.track] || "", p.sample].join(" ");
+    return matchesSearch(haystack, query);
   });
   document.getElementById("talent-grid").innerHTML = filtered.map(profileCard).join("");
   document.getElementById("talent-empty").hidden = filtered.length > 0;
   document.getElementById("talent-count").textContent =
-    "عرض " + filtered.length + " من " + allProfiles().length + " ملف مهارة";
+    "عرض " + filtered.length + " من " + allProfiles().length + " " +
+    arabicCountLabel(allProfiles().length, "ملف مهارة", "ملفي مهارة", "ملفات مهارة", "ملف مهارة");
 }
 
 function renderCityOptions() {
@@ -252,15 +421,19 @@ function opportunityCard(o) {
 function renderOpportunities() {
   const type = document.getElementById("opp-type").value;
   const track = document.getElementById("opp-track").value;
+  const query = document.getElementById("opp-search").value;
   const filtered = allOpportunities().filter(function (o) {
     if (type && o.type !== type) return false;
     if (track && o.track !== track) return false;
-    return true;
+    const haystack = [o.title, o.org, o.city, o.desc, o.pay,
+      OPP_TYPES[o.type] || "", TRACKS[o.track] || ""].join(" ");
+    return matchesSearch(haystack, query);
   });
   document.getElementById("opp-grid").innerHTML = filtered.map(opportunityCard).join("");
   document.getElementById("opp-empty").hidden = filtered.length > 0;
   document.getElementById("opp-count").textContent =
-    "عرض " + filtered.length + " من " + allOpportunities().length + " فرصة";
+    "عرض " + filtered.length + " من " + allOpportunities().length + " " +
+    arabicCountLabel(allOpportunities().length, "فرصة", "فرصتين", "فرص", "فرصة");
 
   const applySelect = document.getElementById("apply-opportunity");
   const current = applySelect.value;
@@ -287,9 +460,12 @@ function renderMentors() {
     "</article>";
   }).join("");
 
-  document.getElementById("mentor-select").innerHTML = DEMO_MENTORS.map(function (m) {
+  const mentorSelect = document.getElementById("mentor-select");
+  const currentMentor = mentorSelect.value;
+  mentorSelect.innerHTML = DEMO_MENTORS.map(function (m) {
     return '<option value="' + escapeHtml(m.id) + '">' + escapeHtml(m.name) + " — " + escapeHtml(m.title) + "</option>";
   }).join("");
+  if (currentMentor) mentorSelect.value = currentMentor;
 }
 
 /* لوحة طلباتي */
@@ -306,7 +482,7 @@ function renderDashboard() {
 
   const list = document.getElementById("activity-list");
   list.innerHTML = state.activity.map(function (a) {
-    const when = new Date(a.at).toLocaleString("ar", { dateStyle: "medium", timeStyle: "short" });
+    const when = new Date(a.at).toLocaleString("ar-SY", { dateStyle: "medium", timeStyle: "short" });
     return "<li>" + escapeHtml(a.text) + '<span class="when">' + escapeHtml(when) + "</span></li>";
   }).join("");
   document.getElementById("activity-empty").hidden = state.activity.length > 0;
@@ -321,17 +497,51 @@ function refreshAll() {
 }
 
 /* التحقق من النماذج */
+function markInvalid(field, message) {
+  field.setAttribute("aria-invalid", "true");
+  field.focus();
+  toast(message, true);
+  return false;
+}
+
 function requireFields(form) {
   const fields = form.querySelectorAll("[required]");
   for (let i = 0; i < fields.length; i++) {
     if (!fields[i].value.trim()) {
-      fields[i].focus();
-      toast("يرجى تعبئة كل الحقول المطلوبة.", true);
-      return false;
+      return markInvalid(fields[i], "يرجى تعبئة كل الحقول المطلوبة.");
     }
+    fields[i].removeAttribute("aria-invalid");
   }
   return true;
 }
+
+document.querySelectorAll("form").forEach(function (form) {
+  form.addEventListener("input", function (e) {
+    if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid");
+  });
+});
+
+function isValidContact(value) {
+  const v = normalizeArabic(value);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return true;
+  const digits = v.replace(/[^0-9]/g, "");
+  return digits.length >= 7 && digits.length <= 15 && /^[+0-9][0-9\s-]*$/.test(v);
+}
+
+/* الأجر يجب أن يكون مبلغاً رقمياً موجباً واضحاً، لا «مجاني» أو «0» */
+function isValidPay(value) {
+  const v = normalizeArabic(value);
+  if (/مجاني|بدون اجر|بلا اجر|تطوع/.test(v)) return false;
+  const numbers = v.match(/[0-9]+(?:[.,][0-9]+)?/g);
+  if (!numbers) return false;
+  return numbers.some(function (n) { return parseFloat(n.replace(",", ".")) > 0; });
+}
+
+function cleanCity(value) {
+  return value.replace(/[.,،؛:]+$/g, "").replace(/\s+/g, " ").trim();
+}
+
+const SAVE_ERROR = "تعذّر الحفظ في هذا المتصفح (قد يكون التخزين ممتلئاً أو محظوراً). لم يُحفظ شيء.";
 
 function value(id) { return document.getElementById(id).value.trim(); }
 
@@ -344,7 +554,7 @@ document.getElementById("opp-grid").addEventListener("click", function (e) {
   const btn = e.target.closest("[data-apply]");
   if (!btn) return;
   document.getElementById("apply-opportunity").value = btn.getAttribute("data-apply");
-  document.getElementById("apply-panel").scrollIntoView({ behavior: "smooth" });
+  scrollToEl(document.getElementById("apply-panel"));
   document.getElementById("apply-name").focus({ preventScroll: true });
 });
 
@@ -352,59 +562,114 @@ document.getElementById("mentor-grid").addEventListener("click", function (e) {
   const btn = e.target.closest("[data-mentor]");
   if (!btn) return;
   document.getElementById("mentor-select").value = btn.getAttribute("data-mentor");
-  document.getElementById("mentor-form").scrollIntoView({ behavior: "smooth" });
+  scrollToEl(document.getElementById("mentor-form"));
   document.getElementById("mentor-name").focus({ preventScroll: true });
 });
 
 document.getElementById("profile-form").addEventListener("submit", function (e) {
   e.preventDefault();
   if (!requireFields(e.target)) return;
+  const skills = cleanStringArray(
+    value("profile-skills").split(/[،,]/), 20, 30);
+  if (!skills.length) {
+    markInvalid(document.getElementById("profile-skills"), "اذكر مهارة واحدة على الأقل.");
+    return;
+  }
+  if (skills.length > 8) {
+    markInvalid(document.getElementById("profile-skills"), "اذكر 8 مهارات كحد أقصى، واختر الأقوى.");
+    return;
+  }
   const profile = {
-    id: "user-p" + Date.now(), demo: false,
+    id: makeId("user-p"), demo: false,
     name: value("profile-name"),
     track: document.getElementById("profile-track").value,
-    city: value("profile-city"),
+    city: cleanCity(value("profile-city")),
     title: value("profile-title"),
-    skills: value("profile-skills").split(/[،,]/).map(function (s) { return s.trim(); }).filter(Boolean),
+    skills: skills,
     sample: value("profile-sample"),
     badges: ["بانتظار التحقق"], rating: null, tasks: 0
   };
+  const duplicateProfile = state.profiles.some(function (p) {
+    return normalizeArabic(p.name) === normalizeArabic(profile.name) &&
+           normalizeArabic(p.title) === normalizeArabic(profile.title) &&
+           normalizeArabic(p.city) === normalizeArabic(profile.city);
+  });
+  if (duplicateProfile) {
+    toast("يوجد ملف بنفس الاسم والعنوان والمدينة على هذا الجهاز. لم يُنشأ ملف مكرر.", true);
+    return;
+  }
   state.profiles.unshift(profile);
-  save(LS_KEYS.profiles, state.profiles);
+  if (!save(LS_KEYS.profiles, state.profiles)) {
+    state.profiles.shift();
+    toast(SAVE_ERROR, true);
+    return;
+  }
   logActivity("أنشأت ملف مهارة: " + profile.name + " (" + profile.title + ")");
   e.target.reset();
   refreshAll();
   toast("تم نشر ملفك! ظهر الآن في قسم المواهب.");
-  document.getElementById("talents").scrollIntoView({ behavior: "smooth" });
+  scrollToEl(document.getElementById("talents"));
 });
 
 document.getElementById("opportunity-form").addEventListener("submit", function (e) {
   e.preventDefault();
   if (!requireFields(e.target)) return;
+  if (!isValidPay(value("opp-pay"))) {
+    markInvalid(document.getElementById("opp-pay"),
+      "اذكر أجراً رقمياً موجباً واضحاً، مثل: 25$ للمهمة. المهام التجريبية مدفوعة دائماً.");
+    return;
+  }
   const opp = {
-    id: "user-o" + Date.now(), demo: false,
+    id: makeId("user-o"), demo: false,
     title: value("opp-title"),
     type: document.getElementById("opp-form-type").value,
     track: document.getElementById("opp-form-track").value,
-    city: value("opp-city"),
+    city: cleanCity(value("opp-city")),
     pay: value("opp-pay"),
     org: value("opp-org"),
     desc: value("opp-desc")
   };
+  const duplicateOpp = state.opportunities.some(function (o) {
+    return normalizeArabic(o.title) === normalizeArabic(opp.title) &&
+           normalizeArabic(o.org) === normalizeArabic(opp.org) &&
+           normalizeArabic(o.city) === normalizeArabic(opp.city);
+  });
+  if (duplicateOpp) {
+    toast("توجد فرصة بنفس العنوان والجهة والمكان على هذا الجهاز. لم تُنشر نسخة مكررة.", true);
+    return;
+  }
   state.opportunities.unshift(opp);
-  save(LS_KEYS.opportunities, state.opportunities);
+  if (!save(LS_KEYS.opportunities, state.opportunities)) {
+    state.opportunities.shift();
+    toast(SAVE_ERROR, true);
+    return;
+  }
   logActivity("نشرت فرصة: " + opp.title);
   e.target.reset();
   refreshAll();
   toast("تم نشر الفرصة! ظهرت الآن في قسم الفرص.");
-  document.getElementById("opportunities").scrollIntoView({ behavior: "smooth" });
+  scrollToEl(document.getElementById("opportunities"));
 });
 
 document.getElementById("apply-form").addEventListener("submit", function (e) {
   e.preventDefault();
   if (!requireFields(e.target)) return;
+  if (!isValidContact(value("apply-contact"))) {
+    markInvalid(document.getElementById("apply-contact"),
+      "أدخل رقم واتساب صحيحاً أو بريداً إلكترونياً صحيحاً.");
+    return;
+  }
   const oppId = document.getElementById("apply-opportunity").value;
   const opp = allOpportunities().find(function (o) { return o.id === oppId; });
+  const duplicateApplication = state.applications.some(function (a) {
+    return a.opportunityId === oppId &&
+      normalizeArabic(a.contact).replace(/[^0-9a-z@.]/g, "") ===
+      normalizeArabic(value("apply-contact")).replace(/[^0-9a-z@.]/g, "");
+  });
+  if (duplicateApplication) {
+    toast("سبق أن قدّمت إلى هذه الفرصة بنفس وسيلة التواصل على هذا الجهاز.", true);
+    return;
+  }
   state.applications.unshift({
     opportunityId: oppId,
     opportunityTitle: opp ? opp.title : "",
@@ -413,7 +678,11 @@ document.getElementById("apply-form").addEventListener("submit", function (e) {
     message: value("apply-message"),
     at: new Date().toISOString()
   });
-  save(LS_KEYS.applications, state.applications);
+  if (!save(LS_KEYS.applications, state.applications)) {
+    state.applications.shift();
+    toast(SAVE_ERROR, true);
+    return;
+  }
   logActivity("قدّمت إلى فرصة: " + (opp ? opp.title : ""));
   e.target.reset();
   renderOpportunities();
@@ -426,6 +695,15 @@ document.getElementById("mentor-form").addEventListener("submit", function (e) {
   if (!requireFields(e.target)) return;
   const mentorId = document.getElementById("mentor-select").value;
   const mentor = DEMO_MENTORS.find(function (m) { return m.id === mentorId; });
+  const duplicateRequest = state.mentorRequests.some(function (r) {
+    return r.mentorId === mentorId &&
+      normalizeArabic(r.name) === normalizeArabic(value("mentor-name")) &&
+      normalizeArabic(r.goal) === normalizeArabic(value("mentor-goal"));
+  });
+  if (duplicateRequest) {
+    toast("سبق أن أرسلت نفس طلب الإرشاد إلى هذا المرشد على هذا الجهاز.", true);
+    return;
+  }
   state.mentorRequests.unshift({
     mentorId: mentorId,
     mentorName: mentor ? mentor.name : "",
@@ -433,7 +711,11 @@ document.getElementById("mentor-form").addEventListener("submit", function (e) {
     goal: value("mentor-goal"),
     at: new Date().toISOString()
   });
-  save(LS_KEYS.mentorRequests, state.mentorRequests);
+  if (!save(LS_KEYS.mentorRequests, state.mentorRequests)) {
+    state.mentorRequests.shift();
+    toast(SAVE_ERROR, true);
+    return;
+  }
   logActivity("طلبت مراجعة معرض أعمال من: " + (mentor ? mentor.name : ""));
   e.target.reset();
   renderMentors();
@@ -442,7 +724,16 @@ document.getElementById("mentor-form").addEventListener("submit", function (e) {
 });
 
 document.getElementById("clear-data").addEventListener("click", function () {
-  Object.keys(LS_KEYS).forEach(function (k) { localStorage.removeItem(LS_KEYS[k]); });
+  const total = state.profiles.length + state.opportunities.length +
+    state.applications.length + state.mentorRequests.length + state.activity.length;
+  if (!total) {
+    toast("لا توجد بيانات تجريبية محفوظة على هذا الجهاز.");
+    return;
+  }
+  if (!window.confirm("سيُمسح كل ما أنشأته على هذا الجهاز نهائياً ولا يمكن التراجع. متأكد؟")) return;
+  Object.keys(LS_KEYS).forEach(function (k) {
+    try { localStorage.removeItem(LS_KEYS[k]); } catch (e) { /* تجاهل */ }
+  });
   state.profiles = []; state.opportunities = []; state.applications = [];
   state.mentorRequests = []; state.activity = [];
   refreshAll();

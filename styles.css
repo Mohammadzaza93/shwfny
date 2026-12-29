@@ -19,7 +19,7 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 104px; }
 
 body {
   margin: 0;
@@ -127,6 +127,13 @@ input, select, textarea {
   border: 1.5px solid var(--border); border-radius: 12px; padding: .65rem .9rem; width: 100%;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--primary); outline: 3px solid var(--primary-soft); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: var(--danger); outline: 3px solid rgba(179, 38, 30, .18);
+}
+.noscript-notice {
+  margin: 0; padding: 1rem; text-align: center; font-weight: 700;
+  background: var(--accent-soft); color: #8a5a10; border-bottom: 1px solid var(--accent);
+}
 .form-grid { display: grid; gap: 0 1rem; }
 .form-hint { color: var(--muted); font-size: .9rem; margin: .7rem 0 0; }
 .results-count { color: var(--muted); font-weight: 600; margin: .4rem 0 1rem; }
@@ -138,6 +145,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.3rem;
   display: flex; flex-direction: column; gap: .65rem;
+  overflow-wrap: anywhere;
 }
 .card-head { display: flex; gap: .9rem; align-items: center; }
 .avatar {
@@ -202,7 +210,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); outlin
 .footer-inner p { margin: .2rem 0; }
 .footer-note { color: #a9bcae; font-size: .93rem; }
 .toast {
-  position: fixed; bottom: 1.2rem; inset-inline: 1rem; margin-inline: auto;
+  position: fixed; bottom: calc(1.2rem + env(safe-area-inset-bottom)); inset-inline: 1rem; margin-inline: auto;
   max-width: 520px; background: var(--primary-dark); color: #fff;
   padding: .9rem 1.2rem; border-radius: 14px; box-shadow: var(--shadow-lg);
   font-weight: 700; text-align: center; z-index: 60;
