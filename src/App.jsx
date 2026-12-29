@@ -17,6 +17,9 @@ import {
   normalizeMentorRequests,
   normalizeActivity,
   normalizeFavorites,
+  normalizeRecent,
+  profileCompleteness,
+  matchScore,
   loadLocal,
   saveLocal,
   normalizeArabic,
@@ -68,6 +71,13 @@ export default function App() {
   const [favorites, setFavorites] = useState(() =>
     loadLocal(LS_KEYS.favorites, normalizeFavorites)
   );
+  const [recent, setRecent] = useState(() => loadLocal(LS_KEYS.recent, normalizeRecent));
+  const [compareIds, setCompareIds] = useState([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [matchProfileId, setMatchProfileId] = useState("");
+  const [fontLarge, setFontLarge] = useState(() => {
+    try { return localStorage.getItem(LS_KEYS.fontSize) === "large"; } catch { return false; }
+  });
   const [toast, setToast] = useState(null);
   const [detail, setDetail] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -78,10 +88,11 @@ export default function App() {
   });
 
   const [talentFilter, setTalentFilter] = useState({
-    query: "", track: "", city: "", sort: "new", favOnly: false,
+    query: "", track: "", city: "", sort: "new", favOnly: false, minRating: "",
   });
   const [oppFilter, setOppFilter] = useState({
     query: "", type: "", track: "", city: "", sort: "new", favOnly: false,
+    minPay: "", remoteOnly: false,
   });
   const [talentVisible, setTalentVisible] = useState(PAGE_SIZE);
   const [oppVisible, setOppVisible] = useState(PAGE_SIZE);
@@ -102,6 +113,7 @@ export default function App() {
   const [invalidField, setInvalidField] = useState("");
 
   const dialogRef = useRef(null);
+  const compareRef = useRef(null);
   const applyPanelRef = useRef(null);
   const applyNameRef = useRef(null);
   const mentorFormRef = useRef(null);
@@ -138,6 +150,28 @@ export default function App() {
 
   const isFavorite = (kind, id) => favorites.includes(`${kind}:${id}`);
 
+  function openDetail(kind, item) {
+    setDetail({ kind, item });
+    const entry = {
+      kind, id: item.id,
+      title: kind === "profile" ? item.name : item.title,
+      at: new Date().toISOString(),
+    };
+    const next = normalizeRecent([entry, ...recent]);
+    if (saveLocal(LS_KEYS.recent, next)) setRecent(next);
+  }
+
+  function toggleCompare(profile) {
+    setCompareIds((ids) => {
+      if (ids.includes(profile.id)) return ids.filter((id) => id !== profile.id);
+      if (ids.length >= 3) {
+        showToast("يمكنك مقارنة 3 ملفات كحد أقصى. أزل واحداً أولاً.", true);
+        return ids;
+      }
+      return [...ids, profile.id];
+    });
+  }
+
   function toggleFavorite(kind, item) {
     const key = `${kind}:${item.id}`;
     const next = favorites.includes(key)
@@ -172,6 +206,21 @@ export default function App() {
       localStorage.setItem(LS_KEYS.theme, theme);
     } catch { /* تجاهل */ }
   }, [theme]);
+
+  /* حجم خط أكبر لسهولة القراءة */
+  useEffect(() => {
+    document.documentElement.classList.toggle("font-large", fontLarge);
+    try {
+      localStorage.setItem(LS_KEYS.fontSize, fontLarge ? "large" : "normal");
+    } catch { /* تجاهل */ }
+  }, [fontLarge]);
+
+  useEffect(() => {
+    const dialog = compareRef.current;
+    if (!dialog) return;
+    if (compareOpen && !dialog.open) dialog.showModal?.();
+    if (!compareOpen && dialog.open) dialog.close?.();
+  }, [compareOpen]);
 
   /* تثبيت PWA */
   useEffect(() => {
@@ -249,6 +298,7 @@ export default function App() {
       if (talentFilter.favOnly && !isFavorite("p", p.id)) return false;
       if (talentFilter.track && p.track !== talentFilter.track) return false;
       if (talentFilter.city && p.city !== talentFilter.city) return false;
+      if (talentFilter.minRating && (p.rating || 0) < Number(talentFilter.minRating)) return false;
       const haystack = [p.name, p.title, p.city, (p.skills || []).join(" "),
         (p.badges || []).join(" "), TRACKS[p.track] || "", p.sample].join(" ");
       return matchesSearch(haystack, talentFilter.query);
@@ -259,20 +309,28 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allProfiles, talentFilter, favorites]);
 
+  const matchProfile =
+    allProfiles.find((p) => p.id === matchProfileId) || profiles[0] || null;
+
   const filteredOpps = useMemo(() => {
     const list = allOpportunities.filter((o) => {
       if (oppFilter.favOnly && !isFavorite("o", o.id)) return false;
       if (oppFilter.type && o.type !== oppFilter.type) return false;
       if (oppFilter.track && o.track !== oppFilter.track) return false;
       if (oppFilter.city && o.city !== oppFilter.city) return false;
+      if (oppFilter.remoteOnly && o.city !== "عن بُعد") return false;
+      if (oppFilter.minPay && payValue(o.pay) < Number(oppFilter.minPay)) return false;
       const haystack = [o.title, o.org, o.city, o.desc, o.pay,
         OPP_TYPES[o.type] || "", TRACKS[o.track] || ""].join(" ");
       return matchesSearch(haystack, oppFilter.query);
     });
     if (oppFilter.sort === "pay") list.sort((a, b) => payValue(b.pay) - payValue(a.pay));
+    if (oppFilter.sort === "match" && matchProfile) {
+      list.sort((a, b) => matchScore(matchProfile, b).score - matchScore(matchProfile, a).score);
+    }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allOpportunities, oppFilter, favorites]);
+  }, [allOpportunities, oppFilter, favorites, matchProfile]);
 
   function markInvalid(id, message) {
     setInvalidField(id);
@@ -444,19 +502,19 @@ export default function App() {
     if (!total) return showToast("لا توجد بيانات تجريبية محفوظة على هذا الجهاز.");
     if (!window.confirm("سيُمسح كل ما أنشأته على هذا الجهاز نهائياً ولا يمكن التراجع. متأكد؟")) return;
     Object.values(LS_KEYS).forEach((key) => {
-      if (key !== LS_KEYS.theme) {
+      if (key !== LS_KEYS.theme && key !== LS_KEYS.fontSize) {
         try { localStorage.removeItem(key); } catch { /* تجاهل */ }
       }
     });
     setProfiles([]); setOpportunities([]); setApplications([]);
-    setMentorRequests([]); setActivity([]); setFavorites([]);
+    setMentorRequests([]); setActivity([]); setFavorites([]); setRecent([]); setCompareIds([]);
     showToast("تم مسح بياناتك التجريبية من هذا المتصفح.");
   }
 
   function exportData() {
     const payload = {
       app: "shwfny", version: 4, exportedAt: new Date().toISOString(),
-      profiles, opportunities, applications, mentorRequests, favorites, activity,
+      profiles, opportunities, applications, mentorRequests, favorites, activity, recent,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -492,6 +550,7 @@ export default function App() {
       mentorRequests: normalizeMentorRequests(data.mentorRequests),
       favorites: normalizeFavorites(data.favorites),
       activity: normalizeActivity(data.activity),
+      recent: normalizeRecent(data.recent),
     };
     const ok =
       saveLocal(LS_KEYS.profiles, next.profiles) &&
@@ -499,11 +558,12 @@ export default function App() {
       saveLocal(LS_KEYS.applications, next.applications) &&
       saveLocal(LS_KEYS.mentorRequests, next.mentorRequests) &&
       saveLocal(LS_KEYS.favorites, next.favorites) &&
-      saveLocal(LS_KEYS.activity, next.activity);
+      saveLocal(LS_KEYS.activity, next.activity) &&
+      saveLocal(LS_KEYS.recent, next.recent);
     if (!ok) return showToast(SAVE_ERROR, true);
     setProfiles(next.profiles); setOpportunities(next.opportunities);
     setApplications(next.applications); setMentorRequests(next.mentorRequests);
-    setFavorites(next.favorites);
+    setFavorites(next.favorites); setRecent(next.recent);
     logActivity("استوردت نسخة احتياطية من بياناتك", next.activity);
     showToast("استُوردت بياناتك بنجاح.");
   }
@@ -564,6 +624,15 @@ export default function App() {
           <button
             className="theme-toggle"
             type="button"
+            aria-label={fontLarge ? "تصغير حجم الخط" : "تكبير حجم الخط"}
+            aria-pressed={fontLarge}
+            onClick={() => setFontLarge(!fontLarge)}
+          >
+            {fontLarge ? "A" : "A+"}
+          </button>
+          <button
+            className="theme-toggle"
+            type="button"
             aria-label={theme === "dark" ? "التبديل إلى المظهر النهاري" : "التبديل إلى المظهر الليلي"}
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           >
@@ -601,6 +670,12 @@ export default function App() {
                   "هوية بصرية", "كتابة محتوى", "إلكترونيات", "إدارة صفحات"].map((s) => (
                   <span key={s}>{s}</span>
                 ))}
+              </div>
+              <div className="hero-stats" aria-label="أرقام المنصة التجريبية">
+                <span><strong>{allProfiles.length}</strong> ملف مهارة</span>
+                <span><strong>{allOpportunities.length}</strong> فرصة</span>
+                <span><strong>{DEMO_MENTORS.length}</strong> مرشد</span>
+                <span><strong>{applications.length}</strong> طلبك على الجهاز</span>
               </div>
             </div>
             <div className="hero-card" aria-label="ملخص المنصة">
@@ -671,6 +746,16 @@ export default function App() {
                   <option value="tasks">الأكثر مهام منجزة</option>
                 </select>
               </div>
+              <div className="field">
+                <label htmlFor="talent-min-rating">أدنى تقييم</label>
+                <select id="talent-min-rating" value={talentFilter.minRating}
+                  onChange={(e) => setTalentFilter({ ...talentFilter, minRating: e.target.value })}>
+                  <option value="">الكل</option>
+                  <option value="4.5">4.5 فأعلى</option>
+                  <option value="4.8">4.8 فأعلى</option>
+                  <option value="5">5.0 فقط</option>
+                </select>
+              </div>
               <div className="field field-check">
                 <label className="check-label" htmlFor="talent-fav-only">
                   <input type="checkbox" id="talent-fav-only" checked={talentFilter.favOnly}
@@ -689,8 +774,10 @@ export default function App() {
                   key={p.id} profile={p} favorite={isFavorite("p", p.id)}
                   onToggleFavorite={(item) => toggleFavorite("p", item)}
                   onShare={shareProfile}
-                  onDetail={(item) => setDetail({ kind: "profile", item })}
+                  onDetail={(item) => openDetail("profile", item)}
                   onDelete={(item) => deleteOwn("p", item)}
+                  compareSelected={compareIds.includes(p.id)}
+                  onToggleCompare={toggleCompare}
                 />
               ))}
             </div>
@@ -752,7 +839,37 @@ export default function App() {
                   onChange={(e) => setOppFilter({ ...oppFilter, sort: e.target.value })}>
                   <option value="new">الأحدث أولاً</option>
                   <option value="pay">الأعلى أجراً</option>
+                  <option value="match">الأعلى تطابقاً مع ملفي</option>
                 </select>
+              </div>
+              <div className="field">
+                <label htmlFor="opp-min-pay">أدنى أجر رقمي</label>
+                <select id="opp-min-pay" value={oppFilter.minPay}
+                  onChange={(e) => setOppFilter({ ...oppFilter, minPay: e.target.value })}>
+                  <option value="">الكل</option>
+                  <option value="20">20 فأعلى</option>
+                  <option value="50">50 فأعلى</option>
+                  <option value="100">100 فأعلى</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="match-profile">ملف المطابقة</label>
+                <select id="match-profile" value={matchProfile?.id || ""}
+                  onChange={(e) => setMatchProfileId(e.target.value)}>
+                  {profiles.length === 0 && <option value="">أنشئ ملفك أولاً</option>}
+                  {allProfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}{p.demo ? " (تجريبي)" : " (ملفي)"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field field-check">
+                <label className="check-label" htmlFor="opp-remote-only">
+                  <input type="checkbox" id="opp-remote-only" checked={oppFilter.remoteOnly}
+                    onChange={(e) => setOppFilter({ ...oppFilter, remoteOnly: e.target.checked })} />
+                  عن بُعد فقط
+                </label>
               </div>
               <div className="field field-check">
                 <label className="check-label" htmlFor="opp-fav-only">
@@ -766,15 +883,22 @@ export default function App() {
               عرض {filteredOpps.length} من {allOpportunities.length}{" "}
               {arabicCountLabel(allOpportunities.length, "فرصة", "فرصتين", "فرص", "فرصة")}
             </p>
+            {matchProfile && (
+              <p className="form-hint">
+                درجة التطابق محسوبة لملف «{matchProfile.name}» من المسار والمكان والمهارات
+                المذكورة في الفرصة. مرّر فوق الشارة لترى الأسباب.
+              </p>
+            )}
             <div className="cards-grid">
               {filteredOpps.slice(0, oppVisible).map((o) => (
                 <OpportunityCard
                   key={o.id} opportunity={o} favorite={isFavorite("o", o.id)}
                   onToggleFavorite={(item) => toggleFavorite("o", item)}
                   onShare={shareOpportunity}
-                  onDetail={(item) => setDetail({ kind: "opportunity", item })}
+                  onDetail={(item) => openDetail("opportunity", item)}
                   onDelete={(item) => deleteOwn("o", item)}
                   onApply={startApply}
+                  match={matchProfile ? matchScore(matchProfile, o) : null}
                 />
               ))}
             </div>
@@ -1040,6 +1164,52 @@ export default function App() {
               ))}
             </div>
 
+            {(() => {
+              const stale = applications.filter(
+                (a) => ["sent", "review"].includes(a.status) &&
+                  Date.now() - Date.parse(a.at) > 7 * 24 * 60 * 60 * 1000
+              );
+              const incomplete = profiles.filter((p) => profileCompleteness(p).score < 100);
+              if (!stale.length && !incomplete.length && !recent.length) return null;
+              return (
+                <div className="panel">
+                  <h3>تذكيرات وآخر ما شاهدته</h3>
+                  {stale.map((a) => (
+                    <p className="reminder" key={a.id}>
+                      ⏰ تقديمك إلى «{a.opportunityTitle}» بلا تحديث منذ أكثر من أسبوع —
+                      حدّث حالته أو تابع مع الجهة.
+                    </p>
+                  ))}
+                  {incomplete.map((p) => (
+                    <p className="reminder" key={p.id}>
+                      ✦ ملفك «{p.name}» مكتمل بنسبة {profileCompleteness(p).score}% —
+                      ينقصه: {profileCompleteness(p).missing.join("، ")}.
+                    </p>
+                  ))}
+                  {recent.length > 0 && (
+                    <>
+                      <p className="form-hint">آخر ما شاهدته على هذا الجهاز:</p>
+                      <div className="card-actions">
+                        {recent.map((r) => {
+                          const item = r.kind === "profile"
+                            ? allProfiles.find((x) => x.id === r.id)
+                            : allOpportunities.find((x) => x.id === r.id);
+                          if (!item) return null;
+                          return (
+                            <button className="btn btn-ghost btn-small" type="button"
+                              key={`${r.kind}:${r.id}`}
+                              onClick={() => openDetail(r.kind, item)}>
+                              {r.kind === "profile" ? "◎" : "⬢"} {r.title}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="panel">
               <h3>متابعة طلباتي</h3>
               <p className="form-hint">
@@ -1157,7 +1327,7 @@ export default function App() {
             حقيقي أو حسابات مستخدمين حقيقية بعد.
           </p>
           <p className="footer-note">
-            شوفني v4 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
+            شوفني v5 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
           </p>
         </div>
       </footer>
@@ -1243,6 +1413,63 @@ export default function App() {
             </div>
           </div>
         )}
+      </dialog>
+
+      {compareIds.length > 0 && (
+        <div className="compare-bar" role="region" aria-label="مقارنة المواهب">
+          <span>
+            للمقارنة: {compareIds.map((id) => allProfiles.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
+          </span>
+          <button className="btn btn-primary btn-small" type="button"
+            disabled={compareIds.length < 2} onClick={() => setCompareOpen(true)}>
+            قارن الآن
+          </button>
+          <button className="btn btn-ghost btn-small" type="button"
+            onClick={() => setCompareIds([])}>
+            إلغاء
+          </button>
+        </div>
+      )}
+
+      <dialog className="detail-dialog compare-dialog" ref={compareRef}
+        aria-labelledby="compare-title" onClose={() => setCompareOpen(false)}
+        onClick={(e) => { if (e.target === e.currentTarget) setCompareOpen(false); }}>
+        <button className="dialog-close" type="button" aria-label="إغلاق المقارنة"
+          onClick={() => setCompareOpen(false)}>✕</button>
+        <h2 id="compare-title">مقارنة المواهب</h2>
+        <div className="compare-table-wrap">
+          <table className="compare-table">
+            <thead>
+              <tr>
+                <th>المعيار</th>
+                {compareIds.map((id) => {
+                  const p = allProfiles.find((x) => x.id === id);
+                  return <th key={id}>{p?.name}</th>;
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["العنوان", (p) => p.title],
+                ["المدينة", (p) => p.city],
+                ["المسار", (p) => TRACKS[p.track] || ""],
+                ["التقييم", (p) => (p.rating ? `★ ${Number(p.rating).toFixed(1)}` : "جديد")],
+                ["مهام منجزة", (p) => p.tasks || 0],
+                ["المهارات", (p) => (p.skills || []).join("، ")],
+                ["الشارات", (p) => (p.badges || []).join("، ")],
+                ["اكتمال الملف", (p) => `${profileCompleteness(p).score}%`],
+              ].map(([label, get]) => (
+                <tr key={label}>
+                  <th>{label}</th>
+                  {compareIds.map((id) => {
+                    const p = allProfiles.find((x) => x.id === id);
+                    return <td key={id}>{p ? get(p) : "—"}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </dialog>
 
       <nav className="mobile-nav" aria-label="تنقل سريع">

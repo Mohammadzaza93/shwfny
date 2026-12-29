@@ -8,6 +8,9 @@ import {
   normalizeProfiles,
   normalizeApplications,
   arabicCountLabel,
+  profileCompleteness,
+  matchScore,
+  normalizeRecent,
 } from "./utils.js";
 
 describe("Arabic search", () => {
@@ -80,5 +83,36 @@ describe("Arabic counts", () => {
     assert.equal(label(2), "فرصتين");
     assert.equal(label(6), "فرص");
     assert.equal(label(20), "فرصة");
+  });
+});
+
+describe("profile completeness and matching", () => {
+  it("scores a complete profile at 100 and lists gaps", () => {
+    const full = profileCompleteness({
+      name: "أ", title: "فني", city: "حمص", skills: ["أ", "ب", "ج"],
+      sample: "x".repeat(50), link: "https://example.com", badges: ["مهارة موثّقة"],
+    });
+    assert.equal(full.score, 100);
+    assert.deepEqual(full.missing, []);
+    const weak = profileCompleteness({ name: "أ", title: "فني", city: "حمص", skills: ["أ"], sample: "قصير", badges: ["بانتظار التحقق"] });
+    assert.ok(weak.score < 50);
+    assert.ok(weak.missing.includes("رابط نموذج عمل"));
+  });
+  it("matches track, city and skills", () => {
+    const profile = { track: "media", city: "دمشق", skills: ["مونتاج", "ريلز"] };
+    const opp = { track: "media", city: "عن بُعد", title: "مونتاج فيديو", desc: "ريلز قصيرة", org: "متجر" };
+    const result = matchScore(profile, opp);
+    assert.equal(result.score, 100);
+    assert.deepEqual(result.matchedSkills, ["مونتاج", "ريلز"]);
+    const far = matchScore(profile, { track: "solar", city: "حلب", title: "صيانة", desc: "بطاريات", org: "ورشة" });
+    assert.equal(far.score, 0);
+  });
+  it("dedupes recently viewed", () => {
+    const out = normalizeRecent([
+      { kind: "profile", id: "p1", title: "أ" },
+      { kind: "profile", id: "p1", title: "أ" },
+      { kind: "junk", id: "x", title: "ب" },
+    ]);
+    assert.equal(out.length, 1);
   });
 });
