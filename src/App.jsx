@@ -5,6 +5,7 @@ import {
   DEMO_PROFILES,
   DEMO_OPPORTUNITIES,
   DEMO_MENTORS,
+  PROBLEMS,
 } from "./data.js";
 import {
   LS_KEYS,
@@ -710,6 +711,7 @@ export default function App() {
             <a href="#opportunities">الفرص</a>
             <a href="#mentors">المرشدون</a>
             <a href="#how">كيف تعمل؟</a>
+            <a href="#problems">المشاكل والحلول</a>
             <a href="#dashboard">طلباتي</a>
           </nav>
           {installPrompt && (
@@ -1272,6 +1274,34 @@ export default function App() {
           </div>
         </section>
 
+        <section className="section reveal" id="problems">
+          <div className="container">
+            <div className="section-head">
+              <h2>مشاكل حقيقية في سوريا… وحلول عملية لها</h2>
+              <p>
+                بحثنا في تقارير سوق العمل والعودة والاتصال والدفع، وحوّلنا كل مشكلة موثقة
+                إلى ميزة أو قاعدة داخل «شوفني». الأرقام من مصادرها المذكورة، وبعضها من
+                عينات مسحية لا تعمَّم على كل سوريا.
+              </p>
+            </div>
+            <div className="cards-grid">
+              {PROBLEMS.map((problem) => (
+                <article className="info-card problem-card" key={problem.id}>
+                  <h3>{problem.title}</h3>
+                  <p><strong>المشكلة:</strong> {problem.evidence}</p>
+                  <p className="problem-solution"><strong>حلّنا:</strong> {problem.solution}</p>
+                  <p className="meta">
+                    المصدر:{" "}
+                    <a href={problem.url} target="_blank" rel="noopener noreferrer">
+                      {problem.source} ↗
+                    </a>
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="section section-alt reveal" id="dashboard">
           <div className="container">
             <div className="section-head">
@@ -1475,7 +1505,7 @@ export default function App() {
             حقيقي أو حسابات مستخدمين حقيقية بعد.
           </p>
           <p className="footer-note">
-            شوفني v7 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
+            شوفني v8 — React وNode.js، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
           </p>
         </div>
       </footer>

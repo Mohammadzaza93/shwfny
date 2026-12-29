@@ -482,3 +482,10 @@ html.font-large { font-size: 18px; }
   color: inherit; cursor: pointer; font: inherit; font-weight: 800;
   padding: 0.15rem 0.8rem; flex-shrink: 0;
 }
+
+
+/* v8: مشاكل وحلول */
+.problem-card .problem-solution {
+  background: var(--primary-soft); border-radius: 10px; padding: 0.6rem 0.8rem;
+}
+.problem-card a { color: var(--primary); font-weight: 700; }
