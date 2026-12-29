@@ -1,7 +1,7 @@
 /* شوفني — Service Worker: هيكل التطبيق يعمل دون اتصال بعد أول زيارة */
 "use strict";
 
-var CACHE = "shwfny-v8";
+var CACHE = "shwfny-v9";
 var APP_SHELL = [
   "./",
   "./index.html",

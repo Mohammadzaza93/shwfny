@@ -15,6 +15,8 @@ import {
   applicationDraft,
   trackerCsv,
   normalizeSavedSearches,
+  formatSyp,
+  CURRENCY,
 } from "./utils.js";
 
 describe("Arabic search", () => {
@@ -151,5 +153,13 @@ describe("v6 helpers", () => {
   });
   it("normalizes saved searches", () => {
     assert.equal(normalizeSavedSearches([{ kind: "talents", label: "مونتاج", filter: {} }, { kind: "x", label: "y" }]).length, 1);
+  });
+});
+
+describe("Syrian pound", () => {
+  it("formats amounts in new Syrian pounds", () => {
+  assert.equal(CURRENCY, "SYP");
+  assert.equal(formatSyp(3500), "3,500 ل.س");
+  assert.equal(formatSyp(56000), "56,000 ل.س");
   });
 });

@@ -374,3 +374,12 @@ export function trackerCsv(applications) {
   }
   return "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
 }
+
+
+/* العملة الرسمية للموقع: الليرة السورية الجديدة (SYP) */
+export const CURRENCY = "SYP";
+export function formatSyp(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "";
+  return `${Math.round(n).toLocaleString("en-US")} ل.س`;
+}
