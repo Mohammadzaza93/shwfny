@@ -461,3 +461,21 @@ html.font-large { font-size: 18px; }
 }
 .compare-table thead th { background: var(--surface-alt); }
 @media (min-width: 900px) { .compare-bar { bottom: 1.2rem; inset-inline-start: auto; } }
+
+/* v6: بحوث محفوظة وتراجع */
+.saved-searches { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0 0.9rem; }
+.saved-search-chip {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  background: var(--primary-soft); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+}
+.saved-search-chip button {
+  background: none; border: 0; cursor: pointer; color: var(--text);
+  font: inherit; font-size: 0.9rem; padding: 0.1rem 0.25rem;
+}
+.toast { display: flex; gap: 0.8rem; align-items: center; }
+.toast-action {
+  background: none; border: 1px solid currentColor; border-radius: 999px;
+  color: inherit; cursor: pointer; font: inherit; font-weight: 800;
+  padding: 0.15rem 0.8rem; flex-shrink: 0;
+}

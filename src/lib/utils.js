@@ -11,6 +11,7 @@ export const LS_KEYS = {
   theme: "shwfny_theme",
   recent: "shwfny_recent",
   fontSize: "shwfny_font_size",
+  savedSearches: "shwfny_saved_searches",
 };
 
 export const APP_STATUSES = {
@@ -303,4 +304,63 @@ export function matchScore(profile, opportunity) {
   }
   if (matched.length) reasons.push(`مهارات مطابقة: ${matched.join("، ")}`);
   return { score: Math.min(score, 100), reasons, matchedSkills: matched };
+}
+
+export function normalizeSavedSearches(items) {
+  return (Array.isArray(items) ? items : [])
+    .filter((x) => isObject(x) && (x.kind === "talents" || x.kind === "opportunities"))
+    .map((x) => ({
+      id: cleanString(x.id, 80) || makeId("search"),
+      kind: x.kind,
+      label: cleanString(x.label, 80),
+      filter: isObject(x.filter) ? x.filter : {},
+      at: validDate(x.at),
+    }))
+    .filter((x) => x.label)
+    .slice(0, 12);
+}
+
+/* مهارات مطلوبة في الفرص ولا يملكها الملف بعد، مرتبة بالأكثر طلباً */
+export function skillGaps(profile, opportunities) {
+  if (!profile) return [];
+  const mine = new Set((profile.skills || []).map(normalizeArabic));
+  const counts = new Map();
+  for (const opp of opportunities || []) {
+    if (opp.track !== profile.track) continue;
+    const haystack = normalizeArabic([opp.title, opp.desc].join(" "));
+    for (const [arabic, english] of SEARCH_SYNONYMS) {
+      const mentioned = haystack.includes(arabic) ||
+        english.split(" ").some((t) => haystack.includes(t));
+      const owned = [...mine].some((skill) => skill.includes(arabic) || arabic.includes(skill));
+      if (mentioned && !owned) counts.set(arabic, (counts.get(arabic) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([skill, demand]) => ({ skill, demand }))
+    .sort((a, b) => b.demand - a.demand);
+}
+
+export function applicationDraft(profile, opportunity) {
+  if (!profile || !opportunity) return "";
+  const skills = (profile.skills || []).join("، ");
+  return [
+    `مرحباً، أنا ${profile.name}، ${profile.title} من ${profile.city}.`,
+    `أقدّم إلى «${opportunity.title}» لدى ${opportunity.org}.`,
+    skills ? `مهاراتي ذات الصلة: ${skills}.` : "",
+    profile.sample ? `نموذج عمل: ${profile.sample}` : "",
+    profile.link ? `رابط نموذج العمل: ${profile.link}` : "",
+    "أستطيع البدء بمهمة صغيرة مدفوعة محددة الناتج، وأرحّب بمعيار قبول واضح قبل البدء.",
+  ].filter(Boolean).join("\n");
+}
+
+export function trackerCsv(applications) {
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["الفرصة", "الاسم", "التواصل", "الحالة", "التاريخ", "الرسالة"]];
+  for (const a of applications || []) {
+    rows.push([
+      a.opportunityTitle || "", a.name || "", a.contact || "",
+      APP_STATUSES[a.status] || a.status || "", a.at || "", a.message || "",
+    ]);
+  }
+  return "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
 }
