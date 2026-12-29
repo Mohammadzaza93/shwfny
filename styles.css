@@ -421,3 +421,43 @@ html[data-theme="dark"] .btn.is-fav { color: #f0c078; }
   .reveal { opacity: 1 !important; transform: none !important; }
   .panel, .stat { box-shadow: none; break-inside: avoid; }
 }
+
+/* v5: مطابقة ومقارنة واكتمال ملف وسهولة قراءة */
+html.font-large { font-size: 18px; }
+.hero-stats { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+.hero-stats span {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0.35rem 0.8rem; color: var(--muted);
+}
+.hero-stats strong { color: var(--primary); }
+.match-badge {
+  background: var(--surface-alt); color: var(--muted);
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 0.15rem 0.6rem; font-size: 0.82rem; font-weight: 700;
+}
+.match-badge.match-mid { color: #9a6a00; border-color: #e3c878; }
+.match-badge.match-high { color: var(--primary); border-color: var(--primary); }
+.completeness { margin-top: 0.7rem; }
+.completeness-head { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.progress {
+  height: 8px; border-radius: 999px; overflow: hidden;
+  background: var(--border); margin: 0.35rem 0;
+}
+.progress span { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+.reminder { margin: 0.45rem 0; }
+.compare-bar {
+  position: fixed; inset-inline: 1rem; bottom: 5.2rem; z-index: 60;
+  display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 0.7rem 0.9rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.compare-dialog { max-width: min(880px, 94vw); }
+.compare-table-wrap { overflow-x: auto; }
+.compare-table { width: 100%; border-collapse: collapse; min-width: 520px; }
+.compare-table th, .compare-table td {
+  border: 1px solid var(--border); padding: 0.55rem 0.7rem;
+  text-align: start; vertical-align: top;
+}
+.compare-table thead th { background: var(--surface-alt); }
+@media (min-width: 900px) { .compare-bar { bottom: 1.2rem; inset-inline-start: auto; } }

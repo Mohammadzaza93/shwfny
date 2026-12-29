@@ -1,7 +1,8 @@
 import { TRACKS, OPP_TYPES } from "../data.js";
-import { initials, avatarHue } from "../lib/utils.js";
+import { initials, avatarHue, profileCompleteness } from "../lib/utils.js";
 
-export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete }) {
+export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete, compareSelected, onToggleCompare }) {
+  const completeness = profileCompleteness(p);
   return (
     <article className={`card track-${p.track}`} data-card-id={`talent-${p.id}`}>
       <div className="card-head">
@@ -39,6 +40,17 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
           <span className="tag" key={s}>{s}</span>
         ))}
       </div>
+      {!p.demo && (
+        <div className="completeness" aria-label={`اكتمال ملفك ${completeness.score}%`}>
+          <div className="completeness-head">
+            <span>اكتمال ملفك</span><strong>{completeness.score}%</strong>
+          </div>
+          <div className="progress"><span style={{ width: `${completeness.score}%` }} /></div>
+          {completeness.missing.length > 0 && (
+            <p className="meta">ينقصك: {completeness.missing.join("، ")}</p>
+          )}
+        </div>
+      )}
       <div className="card-foot">
         <span className="meta">{TRACKS[p.track] || ""}</span>
         {p.rating ? (
@@ -64,6 +76,13 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
         <button className="btn btn-ghost btn-small" type="button" onClick={() => onShare(p)}>
           مشاركة
         </button>
+        <button
+          className={`btn btn-ghost btn-small${compareSelected ? " is-fav" : ""}`}
+          type="button" aria-pressed={Boolean(compareSelected)}
+          onClick={() => onToggleCompare(p)}
+        >
+          {compareSelected ? "✓ للمقارنة" : "قارن"}
+        </button>
         {!p.demo && (
           <button
             className="btn btn-ghost btn-small btn-danger"
@@ -78,7 +97,7 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
   );
 }
 
-export function OpportunityCard({ opportunity: o, favorite, onToggleFavorite, onShare, onDetail, onDelete, onApply }) {
+export function OpportunityCard({ opportunity: o, favorite, onToggleFavorite, onShare, onDetail, onDelete, onApply, match }) {
   return (
     <article className={`card track-${o.track}`} data-card-id={`opp-${o.id}`}>
       <div className="badges">
@@ -87,6 +106,12 @@ export function OpportunityCard({ opportunity: o, favorite, onToggleFavorite, on
           <span className="demo-badge">تجريبي</span>
         ) : (
           <span className="badge badge-soft">فرصتك</span>
+        )}
+        {match && (
+          <span className={`match-badge${match.score >= 70 ? " match-high" : match.score >= 40 ? " match-mid" : ""}`}
+            title={match.reasons.join(" · ")}>
+            تطابق {match.score}%
+          </span>
         )}
       </div>
       <h3>{o.title}</h3>

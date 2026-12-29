@@ -9,6 +9,8 @@ export const LS_KEYS = {
   favorites: "shwfny_favorites",
   drafts: "shwfny_drafts",
   theme: "shwfny_theme",
+  recent: "shwfny_recent",
+  fontSize: "shwfny_font_size",
 };
 
 export const APP_STATUSES = {
@@ -237,4 +239,68 @@ export function avatarHue(name) {
   let sum = 0;
   for (const ch of String(name || "")) sum += ch.charCodeAt(0);
   return sum % 4;
+}
+
+export function normalizeRecent(items) {
+  const seen = new Set();
+  return (Array.isArray(items) ? items : [])
+    .filter((r) => isObject(r) && (r.kind === "profile" || r.kind === "opportunity"))
+    .map((r) => ({
+      kind: r.kind,
+      id: cleanString(r.id, 80),
+      title: cleanString(r.title, 90),
+      at: validDate(r.at),
+    }))
+    .filter((r) => {
+      const key = `${r.kind}:${r.id}`;
+      if (!r.id || !r.title || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 8);
+}
+
+/* اكتمال ملف المهارة: ما الذي ينقصه ليقنع صاحب عمل؟ */
+export function profileCompleteness(profile) {
+  const checks = [
+    { ok: Boolean(profile?.name && profile?.title && profile?.city), label: "الاسم والعنوان والمدينة" },
+    { ok: (profile?.skills || []).length >= 3, label: "3 مهارات على الأقل" },
+    { ok: cleanString(profile?.sample, 300).length >= 40, label: "نموذج عمل مفصّل (40 حرفاً+)" },
+    { ok: isSafeLink(profile?.link), label: "رابط نموذج عمل" },
+    { ok: (profile?.badges || []).some((b) => b !== "بانتظار التحقق"), label: "شارة تحقق" },
+  ];
+  const done = checks.filter((c) => c.ok).length;
+  return {
+    score: Math.round((done / checks.length) * 100),
+    missing: checks.filter((c) => !c.ok).map((c) => c.label),
+  };
+}
+
+/* درجة تطابق ملف مهارة مع فرصة: مسار + مكان + مهارات مذكورة في الفرصة */
+export function matchScore(profile, opportunity) {
+  if (!profile || !opportunity) return null;
+  let score = 0;
+  const reasons = [];
+  if (profile.track === opportunity.track) {
+    score += 40;
+    reasons.push("نفس المسار");
+  }
+  if (opportunity.city === "عن بُعد" || normalizeArabic(profile.city) === normalizeArabic(opportunity.city)) {
+    score += 20;
+    reasons.push(opportunity.city === "عن بُعد" ? "عمل عن بُعد" : "نفس المدينة");
+  }
+  const haystack = normalizeArabic(
+    [opportunity.title, opportunity.desc, opportunity.org].join(" ")
+  );
+  const skills = profile.skills || [];
+  const matched = skills.filter((skill) => {
+    const normalized = normalizeArabic(skill);
+    const firstWord = normalized.split(" ")[0];
+    return haystack.includes(normalized) || (firstWord.length > 3 && haystack.includes(firstWord));
+  });
+  if (skills.length) {
+    score += Math.round((Math.min(matched.length, 4) / Math.min(skills.length, 4)) * 40);
+  }
+  if (matched.length) reasons.push(`مهارات مطابقة: ${matched.join("، ")}`);
+  return { score: Math.min(score, 100), reasons, matchedSkills: matched };
 }
