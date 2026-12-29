@@ -123,7 +123,8 @@ const LS_KEYS = {
   opportunities: "shwfny_opportunities",
   applications: "shwfny_applications",
   mentorRequests: "shwfny_mentor_requests",
-  activity: "shwfny_activity"
+  activity: "shwfny_activity",
+  favorites: "shwfny_favorites"
 };
 
 const SCHEMA_VERSION = "1";
@@ -167,6 +168,7 @@ function normalizeProfiles(items) {
         title: cleanString(p.title, 80),
         skills: cleanStringArray(p.skills, 8, 30),
         sample: cleanString(p.sample, 300),
+        link: /^https?:\/\/[^\s]+$/i.test(cleanString(p.link, 300)) ? cleanString(p.link, 300) : "",
         /* ملف محلي لا يمنح نفسه شارة تحقق */
         badges: ["بانتظار التحقق"],
         rating: isFinite(rating) && rating > 0 ? Math.min(rating, 5) : null,
@@ -262,8 +264,53 @@ const state = {
   opportunities: load(LS_KEYS.opportunities, normalizeOpportunities),
   applications: load(LS_KEYS.applications, normalizeApplications),
   mentorRequests: load(LS_KEYS.mentorRequests, normalizeMentorRequests),
-  activity: load(LS_KEYS.activity, normalizeActivity)
+  activity: load(LS_KEYS.activity, normalizeActivity),
+  favorites: load(LS_KEYS.favorites, function (items) {
+    return cleanStringArray(items, 300, 100);
+  })
 };
+
+function isFavorite(kind, id) {
+  return state.favorites.indexOf(kind + ":" + id) !== -1;
+}
+
+function toggleFavorite(kind, id) {
+  const key = kind + ":" + id;
+  const idx = state.favorites.indexOf(key);
+  if (idx === -1) state.favorites.unshift(key);
+  else state.favorites.splice(idx, 1);
+  if (!save(LS_KEYS.favorites, state.favorites)) {
+    if (idx === -1) state.favorites.shift();
+    else state.favorites.splice(idx, 0, key);
+    toast(SAVE_ERROR, true);
+    return false;
+  }
+  return true;
+}
+
+function shareItem(title, text, hash) {
+  const url = (typeof location !== "undefined" && location.origin && location.origin !== "null")
+    ? location.origin + location.pathname + hash : hash;
+  const payload = { title: title, text: text, url: url };
+  if (typeof navigator !== "undefined" && navigator.share) {
+    navigator.share(payload).catch(function () { /* ألغى المستخدم المشاركة */ });
+  } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+    navigator.clipboard.writeText(text + "\n" + url).then(function () {
+      toast("نُسخ رابط المشاركة. الصقه أينما تريد.");
+    }, function () {
+      toast("تعذّر النسخ التلقائي. انسخ الرابط من شريط العنوان بعد فتح البطاقة.", true);
+    });
+  } else {
+    toast("رابط المشاركة: " + url);
+  }
+}
+
+function avatarHue(name) {
+  let sum = 0;
+  const s = String(name || "");
+  for (let i = 0; i < s.length; i++) sum += s.charCodeAt(i);
+  return sum % 4;
+}
 
 /* تطبيع عربي للبحث والمقارنة: همزات وتاء مربوطة وياء وتشكيل وأرقام عربية */
 function normalizeArabic(value) {
@@ -358,18 +405,26 @@ function profileCard(p) {
   const rating = p.rating
     ? '<span class="rating">★ ' + escapeHtml(Number(p.rating).toFixed(1)) + "</span> · " + escapeHtml(p.tasks || 0) + " مهمة منجزة"
     : '<span class="meta">ملف جديد — بانتظار أول مهمة</span>';
-  return '<article class="card">' +
+  const fav = isFavorite("p", p.id);
+  return '<article class="card track-' + escapeHtml(p.track) + '" data-card-id="talent-' + escapeHtml(p.id) + '">' +
     '<div class="card-head">' +
-      '<span class="avatar' + (p.track === "media" ? " media" : "") + '" aria-hidden="true">' + escapeHtml(initials(p.name)) + "</span>" +
+      '<span class="avatar avatar-h' + avatarHue(p.name) + '" aria-hidden="true">' + escapeHtml(initials(p.name)) + "</span>" +
       "<div><h3>" + escapeHtml(p.name) + "</h3>" +
       '<p class="subtitle">' + escapeHtml(p.title) + " · " + escapeHtml(p.city) + "</p></div>" +
     "</div>" +
     '<div class="badges">' + badges +
       (p.demo ? '<span class="demo-badge">تجريبي</span>' : '<span class="badge badge-soft">ملفك</span>') +
     "</div>" +
-    '<div class="sample"><strong>نموذج عمل</strong>' + escapeHtml(p.sample) + "</div>" +
+    '<div class="sample"><strong>نموذج عمل</strong>' + escapeHtml(p.sample) +
+      (p.link ? '<a class="sample-link" href="' + escapeHtml(p.link) + '" target="_blank" rel="noopener noreferrer">عرض نموذج العمل ↗</a>' : "") +
+    "</div>" +
     '<div class="tags">' + tags + "</div>" +
     '<div class="card-foot"><span class="meta">' + escapeHtml(TRACKS[p.track] || "") + "</span><span>" + rating + "</span></div>" +
+    '<div class="card-actions">' +
+      '<button class="btn btn-ghost btn-small' + (fav ? " is-fav" : "") + '" type="button" data-fav-profile="' + escapeHtml(p.id) + '" aria-pressed="' + fav + '">' + (fav ? "♥ محفوظ" : "♡ احفظ") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-share-profile="' + escapeHtml(p.id) + '">مشاركة</button>' +
+      (p.demo ? "" : '<button class="btn btn-ghost btn-small btn-danger" type="button" data-delete-profile="' + escapeHtml(p.id) + '">حذف ملفي</button>') +
+    "</div>" +
   "</article>";
 }
 
@@ -377,13 +432,18 @@ function renderTalents() {
   const query = document.getElementById("talent-search").value;
   const track = document.getElementById("talent-track").value;
   const city = document.getElementById("talent-city").value;
+  const favOnly = document.getElementById("talent-fav-only").checked;
   const filtered = allProfiles().filter(function (p) {
+    if (favOnly && !isFavorite("p", p.id)) return false;
     if (track && p.track !== track) return false;
     if (city && p.city !== city) return false;
     const haystack = [p.name, p.title, p.city, (p.skills || []).join(" "),
       (p.badges || []).join(" "), TRACKS[p.track] || "", p.sample].join(" ");
     return matchesSearch(haystack, query);
   });
+  const sort = document.getElementById("talent-sort").value;
+  if (sort === "rating") filtered.sort(function (a, b) { return (b.rating || 0) - (a.rating || 0); });
+  if (sort === "tasks") filtered.sort(function (a, b) { return (b.tasks || 0) - (a.tasks || 0); });
   document.getElementById("talent-grid").innerHTML = filtered.map(profileCard).join("");
   document.getElementById("talent-empty").hidden = filtered.length > 0;
   document.getElementById("talent-count").textContent =
@@ -406,7 +466,8 @@ function renderCityOptions() {
 
 /* عرض الفرص */
 function opportunityCard(o) {
-  return '<article class="card">' +
+  const fav = isFavorite("o", o.id);
+  return '<article class="card track-' + escapeHtml(o.track) + '" data-card-id="opp-' + escapeHtml(o.id) + '">' +
     '<div class="badges"><span class="badge">' + escapeHtml(OPP_TYPES[o.type] || o.type) + "</span>" +
       (o.demo ? '<span class="demo-badge">تجريبي</span>' : '<span class="badge badge-soft">فرصتك</span>') +
     "</div>" +
@@ -415,6 +476,11 @@ function opportunityCard(o) {
     "<p>" + escapeHtml(o.desc) + "</p>" +
     '<div class="card-foot"><span class="pay">' + escapeHtml(o.pay) + "</span>" +
       '<button class="btn btn-primary btn-small" type="button" data-apply="' + escapeHtml(o.id) + '">قدّم الآن</button></div>' +
+    '<div class="card-actions">' +
+      '<button class="btn btn-ghost btn-small' + (fav ? " is-fav" : "") + '" type="button" data-fav-opp="' + escapeHtml(o.id) + '" aria-pressed="' + fav + '">' + (fav ? "♥ محفوظة" : "♡ احفظ") + "</button>" +
+      '<button class="btn btn-ghost btn-small" type="button" data-share-opp="' + escapeHtml(o.id) + '">مشاركة</button>' +
+      (o.demo ? "" : '<button class="btn btn-ghost btn-small btn-danger" type="button" data-delete-opp="' + escapeHtml(o.id) + '">حذف فرصتي</button>') +
+    "</div>" +
   "</article>";
 }
 
@@ -422,13 +488,22 @@ function renderOpportunities() {
   const type = document.getElementById("opp-type").value;
   const track = document.getElementById("opp-track").value;
   const query = document.getElementById("opp-search").value;
+  const favOnly = document.getElementById("opp-fav-only").checked;
   const filtered = allOpportunities().filter(function (o) {
+    if (favOnly && !isFavorite("o", o.id)) return false;
     if (type && o.type !== type) return false;
     if (track && o.track !== track) return false;
     const haystack = [o.title, o.org, o.city, o.desc, o.pay,
       OPP_TYPES[o.type] || "", TRACKS[o.track] || ""].join(" ");
     return matchesSearch(haystack, query);
   });
+  if (document.getElementById("opp-sort").value === "pay") {
+    const payValue = function (o) {
+      const nums = normalizeArabic(o.pay).match(/[0-9]+(?:[.,][0-9]+)?/g) || [];
+      return Math.max.apply(null, nums.map(function (n) { return parseFloat(n.replace(",", ".")); }).concat([0]));
+    };
+    filtered.sort(function (a, b) { return payValue(b) - payValue(a); });
+  }
   document.getElementById("opp-grid").innerHTML = filtered.map(opportunityCard).join("");
   document.getElementById("opp-empty").hidden = filtered.length > 0;
   document.getElementById("opp-count").textContent =
@@ -474,7 +549,8 @@ function renderDashboard() {
     { num: state.profiles.length, label: "ملف مهارة أنشأته" },
     { num: state.opportunities.length, label: "فرصة نشرتها" },
     { num: state.applications.length, label: "طلب تقديم أرسلته" },
-    { num: state.mentorRequests.length, label: "طلب إرشاد أرسلته" }
+    { num: state.mentorRequests.length, label: "طلب إرشاد أرسلته" },
+    { num: state.favorites.length, label: "عنصر محفوظ ♥" }
   ];
   document.getElementById("dashboard-stats").innerHTML = stats.map(function (s) {
     return '<div class="stat"><div class="num">' + s.num + '</div><div class="label">' + escapeHtml(s.label) + "</div></div>";
@@ -550,7 +626,67 @@ document.getElementById("talent-filters").addEventListener("submit", function (e
 document.getElementById("opportunity-filters").addEventListener("input", renderOpportunities);
 document.getElementById("opportunity-filters").addEventListener("submit", function (e) { e.preventDefault(); });
 
+document.getElementById("talent-grid").addEventListener("click", function (e) {
+  const favBtn = e.target.closest("[data-fav-profile]");
+  if (favBtn) {
+    if (toggleFavorite("p", favBtn.getAttribute("data-fav-profile"))) {
+      renderTalents(); renderDashboard();
+    }
+    return;
+  }
+  const shareBtn = e.target.closest("[data-share-profile]");
+  if (shareBtn) {
+    const p = allProfiles().find(function (x) { return x.id === shareBtn.getAttribute("data-share-profile"); });
+    if (p) shareItem("شوفني | " + p.name,
+      p.name + " — " + p.title + " (" + p.city + ") على «شوفني»: مهارته تُرى بالعمل.",
+      "#talent-" + p.id);
+    return;
+  }
+  const delBtn = e.target.closest("[data-delete-profile]");
+  if (delBtn) {
+    const id = delBtn.getAttribute("data-delete-profile");
+    const p = state.profiles.find(function (x) { return x.id === id; });
+    if (!p || !window.confirm("سيُحذف ملفك «" + p.name + "» من هذا الجهاز نهائياً. متأكد؟")) return;
+    state.profiles = state.profiles.filter(function (x) { return x.id !== id; });
+    state.favorites = state.favorites.filter(function (f) { return f !== "p:" + id; });
+    if (!save(LS_KEYS.profiles, state.profiles)) { toast(SAVE_ERROR, true); return; }
+    save(LS_KEYS.favorites, state.favorites);
+    logActivity("حذفت ملف مهارة: " + p.name);
+    refreshAll();
+    toast("حُذف ملفك من هذا الجهاز.");
+  }
+});
+
 document.getElementById("opp-grid").addEventListener("click", function (e) {
+  const favBtn = e.target.closest("[data-fav-opp]");
+  if (favBtn) {
+    if (toggleFavorite("o", favBtn.getAttribute("data-fav-opp"))) {
+      renderOpportunities(); renderDashboard();
+    }
+    return;
+  }
+  const shareBtn = e.target.closest("[data-share-opp]");
+  if (shareBtn) {
+    const o = allOpportunities().find(function (x) { return x.id === shareBtn.getAttribute("data-share-opp"); });
+    if (o) shareItem("شوفني | " + o.title,
+      o.title + " — " + o.org + " (" + o.city + ")، الأجر: " + o.pay + ". فرصة على «شوفني».",
+      "#opp-" + o.id);
+    return;
+  }
+  const delBtn = e.target.closest("[data-delete-opp]");
+  if (delBtn) {
+    const id = delBtn.getAttribute("data-delete-opp");
+    const o = state.opportunities.find(function (x) { return x.id === id; });
+    if (!o || !window.confirm("ستُحذف فرصتك «" + o.title + "» من هذا الجهاز نهائياً. متأكد؟")) return;
+    state.opportunities = state.opportunities.filter(function (x) { return x.id !== id; });
+    state.favorites = state.favorites.filter(function (f) { return f !== "o:" + id; });
+    if (!save(LS_KEYS.opportunities, state.opportunities)) { toast(SAVE_ERROR, true); return; }
+    save(LS_KEYS.favorites, state.favorites);
+    logActivity("حذفت فرصة: " + o.title);
+    refreshAll();
+    toast("حُذفت فرصتك من هذا الجهاز.");
+    return;
+  }
   const btn = e.target.closest("[data-apply]");
   if (!btn) return;
   document.getElementById("apply-opportunity").value = btn.getAttribute("data-apply");
@@ -587,8 +723,14 @@ document.getElementById("profile-form").addEventListener("submit", function (e) 
     title: value("profile-title"),
     skills: skills,
     sample: value("profile-sample"),
+    link: value("profile-link"),
     badges: ["بانتظار التحقق"], rating: null, tasks: 0
   };
+  if (profile.link && !/^https?:\/\/[^\s]+$/i.test(profile.link)) {
+    markInvalid(document.getElementById("profile-link"),
+      "رابط نموذج العمل يجب أن يبدأ بـ http:// أو https:// أو اتركه فارغاً.");
+    return;
+  }
   const duplicateProfile = state.profiles.some(function (p) {
     return normalizeArabic(p.name) === normalizeArabic(profile.name) &&
            normalizeArabic(p.title) === normalizeArabic(profile.title) &&
@@ -725,7 +867,8 @@ document.getElementById("mentor-form").addEventListener("submit", function (e) {
 
 document.getElementById("clear-data").addEventListener("click", function () {
   const total = state.profiles.length + state.opportunities.length +
-    state.applications.length + state.mentorRequests.length + state.activity.length;
+    state.applications.length + state.mentorRequests.length + state.activity.length +
+    state.favorites.length;
   if (!total) {
     toast("لا توجد بيانات تجريبية محفوظة على هذا الجهاز.");
     return;
@@ -735,9 +878,56 @@ document.getElementById("clear-data").addEventListener("click", function () {
     try { localStorage.removeItem(LS_KEYS[k]); } catch (e) { /* تجاهل */ }
   });
   state.profiles = []; state.opportunities = []; state.applications = [];
-  state.mentorRequests = []; state.activity = [];
+  state.mentorRequests = []; state.activity = []; state.favorites = [];
   refreshAll();
   toast("تم مسح بياناتك التجريبية من هذا المتصفح.");
 });
 
+/* المظهر الليلي */
+function currentTheme() {
+  const set = document.documentElement.getAttribute("data-theme");
+  if (set === "dark" || set === "light") return set;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const btn = document.getElementById("theme-toggle");
+  btn.textContent = theme === "dark" ? "☀" : "☾";
+  btn.setAttribute("aria-label", theme === "dark" ? "التبديل إلى المظهر النهاري" : "التبديل إلى المظهر الليلي");
+}
+applyTheme(currentTheme());
+document.getElementById("theme-toggle").addEventListener("click", function () {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("shwfny_theme", next); } catch (e) { /* تجاهل */ }
+});
+
+/* ظهور تدريجي للأقسام عند التمرير */
+if (!prefersReducedMotion && typeof IntersectionObserver !== "undefined" &&
+    document.querySelectorAll) {
+  const observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in-view");
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  document.querySelectorAll(".reveal").forEach(function (el) { observer.observe(el); });
+} else if (document.querySelectorAll) {
+  document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("in-view"); });
+}
+
 refreshAll();
+
+/* رابط مباشر لبطاقة: #talent-<id> أو #opp-<id> */
+(function highlightFromHash() {
+  if (typeof location === "undefined" || !location.hash) return;
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!/^(talent|opp)-/.test(id)) return;
+  const card = document.querySelector('[data-card-id="' + id.replace(/"/g, "") + '"]');
+  if (!card) return;
+  card.classList.add("highlight");
+  scrollToEl(card);
+  setTimeout(function () { card.classList.remove("highlight"); }, 2600);
+})();

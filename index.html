@@ -15,6 +15,15 @@
   <meta name="twitter:description" content="منصة تجريبية تُظهر مهارات الشباب والعائدين السوريين بنماذج عمل وشارات تحقق ومهام تجريبية مدفوعة.">
   <title>شوفني | مهارتك تُرى وتُثبت</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script>
+    /* تطبيق المظهر المحفوظ قبل الرسم حتى لا تومض الصفحة */
+    try {
+      var savedTheme = localStorage.getItem("shwfny_theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      }
+    } catch (e) { /* تجاهل */ }
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -36,6 +45,7 @@
         <a href="#how">كيف تعمل؟</a>
         <a href="#dashboard">طلباتي</a>
       </nav>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="تبديل المظهر الليلي">☾</button>
       <a class="btn btn-primary btn-small" href="#create-profile">أنشئ ملفك</a>
     </div>
   </header>
@@ -57,6 +67,11 @@
             <li>مهام تجريبية مدفوعة فقط — لا مهام طويلة بلا أجر</li>
             <li>مجاني للباحثين عن عمل</li>
           </ul>
+          <div class="skill-chips" aria-label="مهارات في المنصة">
+            <span>تركيب ألواح شمسية</span><span>صيانة بطاريات</span><span>إنفرترات</span>
+            <span>مونتاج فيديو</span><span>هوية بصرية</span><span>كتابة محتوى</span>
+            <span>إلكترونيات</span><span>إدارة صفحات</span>
+          </div>
         </div>
         <div class="hero-card" aria-label="ملخص المنصة">
           <div class="hero-card-head">
@@ -75,7 +90,7 @@
     </section>
 
     <!-- Talents -->
-    <section class="section" id="talents">
+    <section class="section reveal" id="talents">
       <div class="container">
         <div class="section-head">
           <h2>مواهب تُرى بالعمل، لا بالكلام</h2>
@@ -101,6 +116,19 @@
               <option value="">كل المدن</option>
             </select>
           </div>
+          <div class="field">
+            <label for="talent-sort">الترتيب</label>
+            <select id="talent-sort">
+              <option value="new">الأحدث أولاً</option>
+              <option value="rating">الأعلى تقييماً</option>
+              <option value="tasks">الأكثر مهام منجزة</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label class="check-label" for="talent-fav-only">
+              <input type="checkbox" id="talent-fav-only"> المحفوظة فقط ♥
+            </label>
+          </div>
         </form>
 
         <p class="results-count" id="talent-count" role="status"></p>
@@ -110,7 +138,7 @@
     </section>
 
     <!-- Opportunities -->
-    <section class="section section-alt" id="opportunities">
+    <section class="section section-alt reveal" id="opportunities">
       <div class="container">
         <div class="section-head">
           <h2>فرص تبدأ بمهمة صغيرة مدفوعة</h2>
@@ -139,6 +167,18 @@
               <option value="solar">الطاقة الشمسية والإلكترونيات</option>
               <option value="media">التصميم والمونتاج والمحتوى</option>
             </select>
+          </div>
+          <div class="field">
+            <label for="opp-sort">الترتيب</label>
+            <select id="opp-sort">
+              <option value="new">الأحدث أولاً</option>
+              <option value="pay">الأعلى أجراً</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label class="check-label" for="opp-fav-only">
+              <input type="checkbox" id="opp-fav-only"> المحفوظة فقط ♥
+            </label>
           </div>
         </form>
 
@@ -175,7 +215,7 @@
     </section>
 
     <!-- Create profile + publish opportunity -->
-    <section class="section" id="create-profile">
+    <section class="section reveal" id="create-profile">
       <div class="container two-col">
         <div class="panel">
           <h2>أنشئ ملف مهارة</h2>
@@ -209,6 +249,10 @@
             <div class="field">
               <label for="profile-sample">نموذج عمل واحد تفتخر به</label>
               <textarea id="profile-sample" required maxlength="300" rows="3" placeholder="صِف عملاً أنجزته فعلاً: ماذا فعلت؟ وما النتيجة؟"></textarea>
+            </div>
+            <div class="field">
+              <label for="profile-link">رابط نموذج العمل (اختياري)</label>
+              <input type="url" id="profile-link" maxlength="300" placeholder="https://… رابط فيديو أو معرض أعمال" dir="ltr">
             </div>
             <button class="btn btn-primary" type="submit">انشر ملفي</button>
           </form>
@@ -263,7 +307,7 @@
     </section>
 
     <!-- Mentors -->
-    <section class="section section-alt" id="mentors">
+    <section class="section section-alt reveal" id="mentors">
       <div class="container">
         <div class="section-head">
           <h2>مرشدون يرون ما لا يراه غيرهم</h2>
@@ -296,7 +340,7 @@
     </section>
 
     <!-- How it works + trust -->
-    <section class="section" id="how">
+    <section class="section reveal" id="how">
       <div class="container">
         <div class="section-head">
           <h2>كيف تعمل «شوفني»؟</h2>
@@ -332,7 +376,7 @@
     </section>
 
     <!-- Dashboard -->
-    <section class="section section-alt" id="dashboard">
+    <section class="section section-alt reveal" id="dashboard">
       <div class="container">
         <div class="section-head">
           <h2>طلباتي على هذا الجهاز</h2>
@@ -355,6 +399,14 @@
       <p class="footer-note">نموذج أولي تجريبي للتحقق من الفكرة. البيانات الافتتاحية تجريبية، ولا يوجد دفع حقيقي أو حسابات مستخدمين حقيقية بعد.</p>
     </div>
   </footer>
+
+  <nav class="mobile-nav" aria-label="تنقل سريع">
+    <a href="#talents"><span aria-hidden="true">◎</span>المواهب</a>
+    <a href="#opportunities"><span aria-hidden="true">⬢</span>الفرص</a>
+    <a href="#create-profile" class="mobile-nav-cta"><span aria-hidden="true">＋</span>أنشئ ملفك</a>
+    <a href="#mentors"><span aria-hidden="true">✦</span>المرشدون</a>
+    <a href="#dashboard"><span aria-hidden="true">▤</span>طلباتي</a>
+  </nav>
 
   <datalist id="cities">
     <option value="دمشق"></option><option value="ريف دمشق"></option>
