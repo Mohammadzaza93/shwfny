@@ -314,6 +314,9 @@ html[data-theme="dark"] .btn.is-fav { color: #f0c078; }
   background: linear-gradient(90deg, var(--primary), #14a37c);
 }
 .card.track-media::before { background: linear-gradient(90deg, #b96a12, var(--accent)); }
+.card.track-construction::before { background: linear-gradient(90deg, #8a5a2b, #d9a441); }
+.card.track-tech::before { background: linear-gradient(90deg, #2456a6, #3fa7d6); }
+.card.track-crafts::before { background: linear-gradient(90deg, #9c3d6e, #e07a9a); }
 .card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
 .card.highlight { outline: 3px solid var(--accent); outline-offset: 3px; }
 .avatar.avatar-h0 { background: linear-gradient(135deg, #0e7a5f, #14a37c); }
