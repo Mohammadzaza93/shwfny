@@ -383,3 +383,251 @@ export function formatSyp(amount) {
   if (!Number.isFinite(n)) return "";
   return `${Math.round(n).toLocaleString("en-US")} ل.س`;
 }
+
+/* --- Badges & Milestones System ---
+
+   badges awarded per profile:
+   - "first-profile": عند إنشاء الملف الأول
+   - "first-opportunity": عند نشر أول فرصة
+   - "helper": عند مساعدة غيرك (مشاركة/مقارنة)
+   - "dedicated": ملف مكتمل كل الحقول
+   - "networker": 3 ملفات في المقارنة
+   - "early-adopter": قبل تاريخ معين
+   - "top-contributor": الأعلى تقييماً/أنشطة
+*/
+
+// تعريف الشارات ونقاط التطابق
+export const BADGE_CRITERIA = {
+  // milestones based on counts
+  firstProfile: { id: "first-profile", label: "أول ملف مهارة", condition: (p) => p.id === p.profileOrder[0] }, // will be checked dynamically
+  firstOpportunity: { id: "first-opportunity", label: "أول فرصة منشورة", condition: (p) => false }, // per-user check
+  helper: { id: "helper", label: "معاون", condition: () => true },
+  dedicated: { id: "dedicated", label: "ملف مفصل", condition: (profile) => {
+    const checks = [
+      Boolean(profile.name && profile.title && profile.city),
+      (profile.skills || []).length >= 3,
+      cleanString(profile.sample, 300).length >= 40,
+      isSafeLink(profile.link),
+    ];
+    return checks.filter(Boolean).length >= 3;
+  }},
+  networker: { id: "networker", label: "متواصل", condition: (profile, allProfiles) => {
+    const compared = allProfiles.filter(p => compareIds.includes(p.id));
+    return compared.length >= 3;
+  }},
+  // activity-based
+  fiveApplications: { id: "five-apps", label: "5 طلبات تقديم", condition: (applications) => applications.length >= 5 },
+  tenApplications: { id: "ten-apps", label: "10 طلبات تقديم", condition: (applications) => applications.length >= 10 },
+  mentorRequest: { id: "mentor-req", label: "طلب إرشاد", condition: (mentorRequests) => mentorRequests.length >= 1 },
+  profileViewed: { id: "viewed", label: "تم عرض الملف", condition: () => true }, // placeholder
+};
+
+// الحالة الحالية للتطبيقات
+export const APP_STATUSES = {
+  sent: "أُرسل",
+  review: "قيد المراجعة",
+  interview: "مقابلة",
+  accepted: "مقبول",
+  rejected: "مرفوض",
+};
+
+// التحقق من استحقاق شارة ما
+export function checkBadgeEligibility(profile, applications, mentorRequests, compareIds, allProfiles) {
+  const earned = [];
+
+  for (const [badgeId, criteria] of Object.entries(BADGE_CRITERIA)) {
+    try {
+      const meets = criteria.condition(profile, applications, mentorRequests, compareIds, allProfiles);
+      if (meets) earned.push(criteria.id);
+    } catch { /*skip*/ }
+  }
+  return earned;
+}
+
+// منح شارة جديدة
+export async function awardBadge(userId, badgeId) {
+  const { data, error } = await supabase
+    .from("badges") // table needs to exist or we use favorites-like approach
+    .upsert({ user_id: userId, badge_id: badgeId, earned_at: new Date().toISOString() })
+    .select();
+  if (error) console.error("Badge award error:", error);
+  return data;
+}
+
+// قائمة الشارات المكتسبة للمستخدم
+export async function getUserBadges(userId) {
+  const { data, error } = await supabase
+    .from("badges")
+    .select("*")
+    .eq("user_id", userId);
+  if (error) console.error("Get badges error:", error);
+  return data || [];
+}
+
+// --- Status Tracking System ---
+
+// حالات الطلب مع العناوين والأيقونات
+export const STATUS_TRACK = {
+  sent: { label: "أُرسل", icon: "📤", color: "var(--primary)" },
+  review: { label: "قيد المراجعة", icon: "⏳", color: "var(--muted)" },
+  interview: { label: "مقابلة", icon: "📝", color: "var(--accent)" },
+  accepted: { label: "مقبول", icon: "✅", color: "var(--primary)" },
+  rejected: { label: "مرفوض", icon: "❌", color: "var(--danger)" },
+};
+
+// تحديث حالة الطلب
+export async function updateApplicationStatus(applicationId, newStatus) {
+  const { data, error } = await supabase
+    .from("applications")
+    .update({ status: newStatus })
+    .eq("id", applicationId)
+    .select();
+  if (error) throw error;
+  return data[0];
+}
+
+// لون الحالة لعرضها
+export function statusColor(status) {
+  const colors = {
+    sent: "var(--primary)",
+    review: "var(--muted)",
+    interview: "var(--accent)",
+    accepted: "var(--primary)",
+    rejected: "var(--danger)",
+  };
+  return colors[status] || var(--muted);
+}
+
+// أيقونة الحالة
+export function statusIcon(status) {
+  const icons = {
+    sent: "📤",
+    review: "⏳",
+    interview: "📝",
+    accepted: "✅",
+    rejected: "❌",
+  };
+  return icons[status] || "•";
+}
+
+import { supabase } from "./supabase.js";
+
+/* جلب كل ملفات المهارة من قاعدة البيانات */
+export async function loadProfilesFromDB() {
+  const { data, error } = await supabase
+    .from("talent_profiles")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+/* حفظ ملف مهارة جديد في قاعدة البيانات */
+export async function saveProfileToDB(profile) {
+  const { data, error } = await supabase
+    .from("talent_profiles")
+    .insert([profile])
+    .select();
+  if (error) throw error;
+  return data[0];
+}
+
+/* تحديث ملف مهارة موجود */
+export async function updateProfileInDB(id, updates) {
+  const { data, error } = await supabase
+    .from("talent_profiles")
+    .update(updates)
+    .eq("id", id)
+    .select();
+  if (error) throw error;
+  return data[0];
+}
+
+/* حذف ملف مهارة */
+export async function deleteProfileFromDB(id) {
+  const { error } = await supabase
+    .from("talent_profiles")
+    .delete()
+    .eq("id", id);
+  if (error) throw error;
+}
+
+/* جلب الفرص من قاعدة البيانات مع تصفية اختيارية */
+export async function loadOpportunitiesFromDB(filters = {}) {
+  let query = supabase.from("opportunities").select("*").eq("status", "open");
+
+  if (filters.track) query = query.eq("track", filters.track);
+  if (filters.city) query = query.eq("city", filters.city);
+  if (filters.minPay !== undefined)
+    query = query.gte("pay_amount_syp", filters.minPay);
+
+  const { data, error } = await query.order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+/* حفظ طلب تقديم جديد */
+export async function saveApplicationToDB(application) {
+  const { data, error } = await supabase
+    .from("applications")
+    .insert([application])
+    .select();
+  if (error) throw error;
+  return data[0];
+}
+
+/* تحديث حالة طلب (sent, review, interview, accepted, rejected) */
+export async function updateApplicationStatus(
+  applicationId,
+  newStatus
+) {
+  const { data, error } = await supabase
+    .from("applications")
+    .update({ status: newStatus })
+    .eq("id", applicationId)
+    .select();
+  if (error) throw error;
+  return data[0];
+}
+
+/* toggling favorite (mohfaza) */
+export async function toggleFavoriteInDB(userId, kind, targetId) {
+  const { data, error } = await supabase
+    .from("favorites")
+    .upsert({ user_id: userId, kind, target_id: targetId })
+    .select();
+  if (error) throw error;
+  return data;
+}
+
+/* جلب المفضلة لمستخدم معين */
+export async function loadFavoritesFromDB(userId) {
+  const { data, error } = await supabase
+    .from("favorites")
+    .select("*")
+    .eq("user_id", userId);
+  if (error) throw error;
+  return data || [];
+}
+
+/* تسجيل دخول المستخدم (بريد/كلمة مرور) */
+export async function signInWithPassword(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (error) throw error;
+  return data.user;
+}
+
+/* تسجيل خروج المستخدم */
+export async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+/* الحصول على حالة الجلسة الحالية */
+export async function getCurrentSession() {
+  const { data: { session} } = await supabase.auth.getSession();
+  return session;
+}

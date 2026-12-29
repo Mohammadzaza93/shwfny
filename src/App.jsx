@@ -8,7 +8,6 @@ import {
   PROBLEMS,
 } from "./data.js";
 import {
-  LS_KEYS,
   APP_STATUSES,
   makeId,
   cleanStringArray,
@@ -25,8 +24,6 @@ import {
   skillGaps,
   applicationDraft,
   trackerCsv,
-  loadLocal,
-  saveLocal,
   normalizeArabic,
   matchesSearch,
   isValidContact,
@@ -37,6 +34,7 @@ import {
   isSafeLink,
 } from "./lib/utils.js";
 import { TalentCard, OpportunityCard, MentorCard } from "./components/Cards.jsx";
+import { supabase } from "./lib/supabase.js";
 
 const PAGE_SIZE = 9;
 const SAVE_ERROR =
@@ -48,7 +46,7 @@ const CITIES = [
 
 function readDrafts() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(LS_KEYS.drafts) || "{}");
+    const parsed = JSON.parse(localStorage.getItem("shwfny_drafts") || "{}");
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
@@ -62,24 +60,31 @@ const scrollToEl = (el) => {
 };
 
 export default function App() {
-  const [profiles, setProfiles] = useState(() => loadLocal(LS_KEYS.profiles, normalizeProfiles));
-  const [opportunities, setOpportunities] = useState(() =>
-    loadLocal(LS_KEYS.opportunities, normalizeOpportunities)
-  );
-  const [applications, setApplications] = useState(() =>
-    loadLocal(LS_KEYS.applications, normalizeApplications)
-  );
-  const [mentorRequests, setMentorRequests] = useState(() =>
-    loadLocal(LS_KEYS.mentorRequests, normalizeMentorRequests)
-  );
-  const [activity, setActivity] = useState(() => loadLocal(LS_KEYS.activity, normalizeActivity));
-  const [favorites, setFavorites] = useState(() =>
-    loadLocal(LS_KEYS.favorites, normalizeFavorites)
-  );
-  const [recent, setRecent] = useState(() => loadLocal(LS_KEYS.recent, normalizeRecent));
-  const [savedSearches, setSavedSearches] = useState(() =>
-    loadLocal(LS_KEYS.savedSearches, normalizeSavedSearches)
-  );
+  // State initialization - loaded from Supabase DB on mount
+  const [profiles, setProfiles] = useState([]);
+  const [opportunities, setOpportunities] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [mentorRequests, setMentorRequests] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [favorites, setFavorites] = useState([]);
+  const [recent, setRecent] = useState([]);
+  const [savedSearches, setSavedSearches] = useState([]);
+
+  // Load from Supabase DB on component mount
+  useEffect(() => {
+    ;(async () => {
+      const p = await supabase.from("talent_profiles").select("*").order("created_at", { ascending: false });
+      setProfiles(p.data || []);
+      const o = await supabase.from("opportunities").select("*").eq("status", "open").order("created_at", { ascending: false });
+      setOpportunities(o.data || []);
+      const a = await supabase.from("applications").select("*").order("created_at", { ascending: false });
+      setApplications(a.data || []);
+      // favorites need user_id - using demo approach for now
+      const f = await supabase.from("favorites").select("*");
+      setFavorites(f.data || []);
+    })();
+  }, []);
+
   const [compareIds, setCompareIds] = useState([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [matchProfileId, setMatchProfileId] = useState("");
@@ -105,7 +110,7 @@ export default function App() {
   const [talentVisible, setTalentVisible] = useState(PAGE_SIZE);
   const [oppVisible, setOppVisible] = useState(PAGE_SIZE);
 
-  const drafts = useMemo(readDrafts, []);
+  const drafts = useMemo(() => readDrafts(), []);
   const [profileForm, setProfileForm] = useState({
     name: "", track: "solar", city: "", title: "", skills: "", sample: "", link: "",
     ...(drafts["profile-form"] || {}),
@@ -120,25 +125,21 @@ export default function App() {
   });
   const [invalidField, setInvalidField] = useState("");
 
-  const dialogRef = useRef(null);
-  const compareRef = useRef(null);
-  const applyPanelRef = useRef(null);
-  const applyNameRef = useRef(null);
-  const mentorFormRef = useRef(null);
-  const mentorNameRef = useRef(null);
-  const importFileRef = useRef(null);
-  const toastTimer = useRef(null);
+  /* الحفظ في Supabase DB */
+  async function saveToDB(table, record) {
+    const { data, error } = await supabase.from(table).insert([record]).select();
+    if (error) throw error;
+    return data[0];
+  }
 
-  const allProfiles = useMemo(() => [...profiles, ...DEMO_PROFILES], [profiles]);
-  const allOpportunities = useMemo(
-    () => [...opportunities, ...DEMO_OPPORTUNITIES],
-    [opportunities]
-  );
-
-  function showToast(message, isError = false, action = null) {
-    setToast({ message, isError, action });
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), action ? 9000 : 4500);
+  /* الحفظ المحلي (للدرافطات فقط) */
+  function saveLocal(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function commit(setter, key, next) {
@@ -248,8 +249,8 @@ export default function App() {
               onClick={() => {
                 const next = savedSearches.filter((x) => x.id !== search.id);
                 commit(setSavedSearches, LS_KEYS.savedSearches, next);
-              }}>
-              ✕
+              }}
+              &times;
             </button>
           </span>
         ))}
@@ -432,7 +433,7 @@ export default function App() {
     onInput: () => invalidField === id && setInvalidField(""),
   });
 
-  function submitProfile(e) {
+  async function submitProfile(e) {
     e.preventDefault();
     const f = profileForm;
     if (!requireFields([
@@ -461,14 +462,18 @@ export default function App() {
       showToast("يوجد ملف بنفس الاسم والعنوان والمدينة على هذا الجهاز. لم يُنشأ ملف مكرر.", true);
       return;
     }
-    if (!commit(setProfiles, LS_KEYS.profiles, [profile, ...profiles])) return;
+    // Save to Supabase DB
+    const newProfile = { ...profile, created_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("talent_profiles").insert([newProfile]).select();
+    if (error) throw error;
+    setProfiles([data[0], ...profiles]);
     logActivity(`أنشأت ملف مهارة: ${profile.name} (${profile.title})`);
     setProfileForm({ name: "", track: "solar", city: "", title: "", skills: "", sample: "", link: "" });
     showToast("تم نشر ملفك! ظهر الآن في قسم المواهب.");
     scrollToEl(document.getElementById("talents"));
   }
 
-  function submitOpportunity(e) {
+  async function submitOpportunity(e) {
     e.preventDefault();
     const f = oppForm;
     if (!requireFields([
@@ -493,14 +498,18 @@ export default function App() {
       showToast("توجد فرصة بنفس العنوان والجهة والمكان على هذا الجهاز. لم تُنشر نسخة مكررة.", true);
       return;
     }
-    if (!commit(setOpportunities, LS_KEYS.opportunities, [opp, ...opportunities])) return;
+    // Save to Supabase DB
+    const newOpp = { ...opp, created_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("opportunities").insert([newOpp]).select();
+    if (error) throw error;
+    setOpportunities([data[0], ...opportunities]);
     logActivity(`نشرت فرصة: ${opp.title}`);
     setOppForm({ title: "", type: "trial", track: "solar", city: "", pay: "", org: "", desc: "" });
     showToast("تم نشر الفرصة! ظهرت الآن في قسم الفرص.");
     scrollToEl(document.getElementById("opportunities"));
   }
 
-  function submitApplication(e) {
+  async function submitApplication(e) {
     e.preventDefault();
     const f = applyForm;
     const opportunityId = f.opportunityId || allOpportunities[0]?.id || "";
@@ -527,13 +536,17 @@ export default function App() {
       contact: f.contact.trim(), message: f.message.trim(),
       at: new Date().toISOString(),
     };
-    if (!commit(setApplications, LS_KEYS.applications, [application, ...applications])) return;
+    // Save to Supabase DB
+    const newApp = { ...application, created_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("applications").insert([newApp]).select();
+    if (error) throw error;
+    setApplications([data[0], ...applications]);
     logActivity(`قدّمت إلى فرصة: ${opp?.title || ""}`);
     setApplyForm({ opportunityId: "", name: "", contact: "", message: "" });
     showToast("تم إرسال طلبك التجريبي بنجاح. بالتوفيق!");
   }
 
-  function submitMentor(e) {
+  async function submitMentor(e) {
     e.preventDefault();
     const f = mentorForm;
     if (!requireFields([["mentor-name", f.name], ["mentor-goal", f.goal]])) return;
@@ -552,7 +565,11 @@ export default function App() {
       mentorId: f.mentorId, mentorName: mentor?.name || "",
       name: f.name.trim(), goal: f.goal.trim(), at: new Date().toISOString(),
     };
-    if (!commit(setMentorRequests, LS_KEYS.mentorRequests, [request, ...mentorRequests])) return;
+    // Save to Supabase DB
+    const newRequest = { ...request, created_at: new Date().toISOString() };
+    const { data, error } = await supabase.from("mentor_requests").insert([newRequest]).select();
+    if (error) throw error;
+    setMentorRequests([data[0], ...mentorRequests]);
     logActivity(`طلبت مراجعة معرض أعمال من: ${mentor?.name || ""}`);
     setMentorForm({ mentorId: f.mentorId, name: "", goal: "" });
     showToast("تم إرسال طلب الإرشاد التجريبي بنجاح.");
@@ -565,19 +582,37 @@ export default function App() {
     const prevOpps = opportunities;
     const prevFavorites = favorites;
     if (kind === "p") {
-      if (!commit(setProfiles, LS_KEYS.profiles, profiles.filter((p) => p.id !== item.id))) return;
+      // Delete from Supabase DB
+      const { error } = await supabase.from("talent_profiles").delete().eq("id", item.id);
+      if (error) throw error;
+      setProfiles(profiles.filter((p) => p.id !== item.id));
     } else {
-      if (!commit(setOpportunities, LS_KEYS.opportunities, opportunities.filter((o) => o.id !== item.id))) return;
+      // Delete opportunity from DB
+      const { error } = await supabase.from("opportunities").delete().eq("id", item.id);
+      if (error) throw error;
+      setOpportunities(opportunities.filter((o) => o.id !== item.id));
     }
     const nextFav = favorites.filter((f) => f !== `${kind}:${item.id}`);
+    // Update favorites in localStorage
     if (saveLocal(LS_KEYS.favorites, nextFav)) setFavorites(nextFav);
     logActivity(kind === "p" ? `حذفت ملف مهارة: ${item.name}` : `حذفت فرصة: ${item.title}`);
     setDetail(null);
     showToast("حُذف من هذا الجهاز.", false, {
       label: "تراجع",
       run: () => {
-        if (kind === "p") commit(setProfiles, LS_KEYS.profiles, prevProfiles);
-        else commit(setOpportunities, LS_KEYS.opportunities, prevOpps);
+        if (kind === "p") {
+          // Restore profile
+          const { data, error } = await supabase.from("talent_profiles").select("*").eq("id", item.id);
+          if (data && data.length > 0) {
+            setProfiles([data[0], ...profiles.filter((p) => p.id !== item.id)]);
+          }
+        } else {
+          // Restore opportunity
+          const { data, error } = await supabase.from("opportunities").select("*").eq("id", item.id);
+          if (data && data.length > 0) {
+            setOpportunities([data[0], ...opportunities.filter((o) => o.id !== item.id)]);
+          }
+        }
         if (saveLocal(LS_KEYS.favorites, prevFavorites)) setFavorites(prevFavorites);
         setToast(null);
         showToast("استُعيد المحذوف.");
@@ -590,14 +625,15 @@ export default function App() {
       mentorRequests.length + activity.length + favorites.length;
     if (!total) return showToast("لا توجد بيانات تجريبية محفوظة على هذا الجهاز.");
     if (!window.confirm("سيُمسح كل ما أنشأته على هذا الجهاز نهائياً ولا يمكن التراجع. متأكد؟")) return;
-    Object.values(LS_KEYS).forEach((key) => {
-      if (key !== LS_KEYS.theme && key !== LS_KEYS.fontSize) {
-        try { localStorage.removeItem(key); } catch { /* تجاهل */ }
-      }
-    });
-    setProfiles([]); setOpportunities([]); setApplications([]);
-    setMentorRequests([]); setActivity([]); setFavorites([]); setRecent([]); setCompareIds([]); setSavedSearches([]);
-    showToast("تم مسح بياناتك التجريبية من هذا المتصفح.");
+    // Clear all tables in Supabase DB
+    const tables = ["talent_profiles", "opportunities", "applications", "mentor_requests", "favorites"];
+    for (const table of tables) {
+      const { error } = await supabase.from(table).delete().gte("id", 0);
+      if (error) console.error(`Error clearing ${table}:`, error);
+    }
+    setProfiles([]); setOpportunities([]); setApplications[];
+    setMentorRequests([]); setActivity([]); setFavorites([]); setRecent([]); setCompareIds([]); setSavedSearches[];
+    showToast("تم مسح بياناتك من قاعدة البيانات.");
   }
 
   function exportData() {
@@ -793,7 +829,7 @@ export default function App() {
               <ol className="steps-mini">
                 {[
                   ["اعرض عملك", "صور وفيديو ونماذج حقيقية من شغلك."],
-                  ["وثّق مهارتك", "اختبار عملي قصير وشارة تحقق."],
+                  ["وثّق مهارتك", "اختبار عملي قصير وشارة verify."],
                   ["ابدأ بمهمة مدفوعة", "تجربة صغيرة بأجر واضح، ثم عمل أكبر."],
                   ["ابنِ سجلك", "تقييمات موثقة تفتح لك أبواباً أكثر."],
                 ].map(([title, text], i) => (
@@ -886,6 +922,9 @@ export default function App() {
                   onDelete={(item) => deleteOwn("p", item)}
                   compareSelected={compareIds.includes(p.id)}
                   onToggleCompare={toggleCompare}
+                  allProfiles={allProfiles}
+                  applications={applications}
+                  mentorRequests={mentorRequests}
                 />
               ))}
             </div>
@@ -907,7 +946,7 @@ export default function App() {
           <div className="container">
             <div className="section-head">
               <h2>فرص تبدأ بمهمة صغيرة مدفوعة</h2>
-              <p>مهام تجريبية مدفوعة، تدريب مهني، عمل محلي وعن بُعد. الفرص الافتتاحية تجريبية.</p>
+              <p>مهام تجريبية مدفوعة، تدريبات، عمل محلي وعن بُعد. الفرص الافتتاحية تجريبية.</p>
             </div>
             <form className="filters" aria-label="بحث وتصفية الفرص" onSubmit={(e) => e.preventDefault()}>
               <div className="field field-grow">
@@ -994,8 +1033,8 @@ export default function App() {
             {renderSavedSearches("opportunities")}
             {matchProfile && (
               <p className="form-hint">
-                درجة التطابق محسوبة لملف «{matchProfile.name}» من المسار والمكان والمهارات
-                المذكورة في الفرصة. مرّر فوق الشارة لترى الأسباب.
+                Degree matching calculated for file «{matchProfile.name}» from track and location and skills
+                mentioned in the opportunity. Hover over the badge to see reasons.
               </p>
             )}
             <div className="cards-grid">
@@ -1073,7 +1112,7 @@ export default function App() {
                         message: applicationDraft(matchProfile, opp),
                       }));
                       showToast("وُلّدت مسودة تقديم من ملفك. راجعها وعدّلها قبل الإرسال.");
-                    }}>
+                    }}
                     ✎ ولّد مسودة من ملفي
                   </button>
                 </div>
@@ -1092,590 +1131,3 @@ export default function App() {
                 <div className="field">
                   <label htmlFor="profile-name">الاسم</label>
                   <input type="text" required maxLength="60" placeholder="مثال: سامر حدّاد"
-                    {...fieldProps("profile-name")} value={profileForm.name}
-                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} />
-                </div>
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="profile-track">المسار</label>
-                    <select id="profile-track" required value={profileForm.track}
-                      onChange={(e) => setProfileForm({ ...profileForm, track: e.target.value })}>
-                      {Object.entries(TRACKS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="profile-city">المدينة</label>
-                    <input type="text" required maxLength="40" placeholder="مثال: حمص" list="cities"
-                      {...fieldProps("profile-city")} value={profileForm.city}
-                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })} />
-                  </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="profile-title">عنوانك المهني</label>
-                  <input type="text" required maxLength="80" placeholder="مثال: فني تركيب منظومات شمسية"
-                    {...fieldProps("profile-title")} value={profileForm.title}
-                    onChange={(e) => setProfileForm({ ...profileForm, title: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="profile-skills">مهاراتك (افصل بينها بفاصلة، 8 كحد أقصى)</label>
-                  <input type="text" required maxLength="160" placeholder="مثال: تركيب ألواح، صيانة بطاريات، تمديدات"
-                    {...fieldProps("profile-skills")} value={profileForm.skills}
-                    onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="profile-sample">نموذج عمل واحد تفتخر به</label>
-                  <textarea required maxLength="300" rows="3"
-                    placeholder="صِف عملاً أنجزته فعلاً: ماذا فعلت؟ وما النتيجة؟"
-                    {...fieldProps("profile-sample")} value={profileForm.sample}
-                    onChange={(e) => setProfileForm({ ...profileForm, sample: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="profile-link">رابط نموذج العمل (اختياري)</label>
-                  <input type="url" maxLength="300" placeholder="https://… رابط فيديو أو معرض أعمال" dir="ltr"
-                    {...fieldProps("profile-link")} value={profileForm.link}
-                    onChange={(e) => setProfileForm({ ...profileForm, link: e.target.value })} />
-                </div>
-                <button className="btn btn-primary" type="submit">انشر ملفي</button>
-              </form>
-            </div>
-
-            <div className="panel" id="publish-opportunity">
-              <h2>انشر فرصة</h2>
-              <p>لأصحاب العمل والورش والشركات. تذكّر: المهام التجريبية مدفوعة دائماً.</p>
-              <form onSubmit={submitOpportunity} noValidate>
-                <div className="field">
-                  <label htmlFor="opp-title">عنوان الفرصة</label>
-                  <input type="text" required maxLength="90" placeholder="مثال: مهمة مدفوعة: مونتاج فيديو تعريفي"
-                    {...fieldProps("opp-title")} value={oppForm.title}
-                    onChange={(e) => setOppForm({ ...oppForm, title: e.target.value })} />
-                </div>
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="opp-form-type">النوع</label>
-                    <select id="opp-form-type" required value={oppForm.type}
-                      onChange={(e) => setOppForm({ ...oppForm, type: e.target.value })}>
-                      {Object.entries(OPP_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="opp-form-track">المسار</label>
-                    <select id="opp-form-track" required value={oppForm.track}
-                      onChange={(e) => setOppForm({ ...oppForm, track: e.target.value })}>
-                      {Object.entries(TRACKS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="opp-city">المكان</label>
-                    <input type="text" required maxLength="40" placeholder="مدينة أو: عن بُعد" list="cities-remote"
-                      {...fieldProps("opp-city")} value={oppForm.city}
-                      onChange={(e) => setOppForm({ ...oppForm, city: e.target.value })} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="opp-pay">الأجر / المقابل (مبلغ رقمي واضح)</label>
-                    <input type="text" required maxLength="60" placeholder="مثال: 3,500 ل.س للمهمة"
-                      {...fieldProps("opp-pay")} value={oppForm.pay}
-                      onChange={(e) => setOppForm({ ...oppForm, pay: e.target.value })} />
-                  </div>
-                </div>
-                <div className="field">
-                  <label htmlFor="opp-org">الجهة</label>
-                  <input type="text" required maxLength="70" placeholder="اسم الورشة أو الشركة"
-                    {...fieldProps("opp-org")} value={oppForm.org}
-                    onChange={(e) => setOppForm({ ...oppForm, org: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="opp-desc">وصف المهمة وما المطلوب تسليمه</label>
-                  <textarea required maxLength="500" rows="3"
-                    placeholder="كن محدداً: الناتج المطلوب، المدة، ومعيار القبول."
-                    {...fieldProps("opp-desc")} value={oppForm.desc}
-                    onChange={(e) => setOppForm({ ...oppForm, desc: e.target.value })} />
-                </div>
-                <button className="btn btn-primary" type="submit">انشر الفرصة</button>
-              </form>
-            </div>
-          </div>
-        </section>
-
-        <section className="section section-alt reveal" id="mentors">
-          <div className="container">
-            <div className="section-head">
-              <h2>مرشدون يرون ما لا يراه غيرهم</h2>
-              <p>خبراء سوريون في الداخل والخارج يراجعون معرض أعمالك ويعطونك ملاحظات عملية. المرشدون الافتتاحيون تجريبيون.</p>
-            </div>
-            <div className="cards-grid">
-              {DEMO_MENTORS.map((m) => (
-                <MentorCard key={m.id} mentor={m} onRequest={startMentorRequest} />
-              ))}
-            </div>
-            <div className="panel" ref={mentorFormRef}>
-              <h3>اطلب مراجعة معرض أعمال</h3>
-              <form onSubmit={submitMentor} noValidate>
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="mentor-select">المرشد</label>
-                    <select id="mentor-select" required value={mentorForm.mentorId}
-                      onChange={(e) => setMentorForm({ ...mentorForm, mentorId: e.target.value })}>
-                      {DEMO_MENTORS.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name} — {m.title}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="mentor-name">اسمك</label>
-                    <input type="text" required maxLength="60" placeholder="الاسم الكامل"
-                      ref={mentorNameRef} {...fieldProps("mentor-name")} value={mentorForm.name}
-                      onChange={(e) => setMentorForm({ ...mentorForm, name: e.target.value })} />
-                  </div>
-                  <div className="field field-full">
-                    <label htmlFor="mentor-goal">ما الذي تريد تحسينه؟</label>
-                    <textarea required maxLength="400" rows="3"
-                      placeholder="مثال: أريد رأيك في نماذج المونتاج قبل التقديم إلى عمل عن بُعد."
-                      {...fieldProps("mentor-goal")} value={mentorForm.goal}
-                      onChange={(e) => setMentorForm({ ...mentorForm, goal: e.target.value })} />
-                  </div>
-                </div>
-                <button className="btn btn-primary" type="submit">أرسل طلب الإرشاد</button>
-                <p className="form-hint">طلب تجريبي يُحفظ في متصفحك فقط.</p>
-              </form>
-            </div>
-          </div>
-        </section>
-
-        <section className="section reveal" id="how">
-          <div className="container">
-            <div className="section-head">
-              <h2>كيف تعمل «شوفني»؟</h2>
-              <p>التدريب لا يُقدَّم عشوائياً؛ بل يُبنى على مهارات يطلبها أصحاب العمل فعلاً.</p>
-            </div>
-            <div className="cards-grid">
-              {[
-                ["1. إثبات لا ادّعاء", "ملفك يعرض نماذج عمل حقيقية واختباراً عملياً قصيراً، فتحصل على شارة مهارة موثّقة يثق بها صاحب العمل."],
-                ["2. مهمة مدفوعة أولاً", "بدل مقابلات طويلة، تبدأ بمهمة صغيرة محددة الناتج والأجر. تنجح؟ تتحول إلى تدريب أو عمل أكبر."],
-                ["3. سجل يتراكم", "كل مهمة منجزة وتقييم موثق يضاف إلى سجلك المهني، فتصبح فرصك التالية أسهل."],
-              ].map(([title, text]) => (
-                <article className="info-card" key={title}><h3>{title}</h3><p>{text}</p></article>
-              ))}
-            </div>
-            <div className="panel trust-panel">
-              <h3>الثقة والسلامة — سياستنا عند الإطلاق</h3>
-              <p className="form-hint">
-                تنبيه صريح: في هذا النموذج التجريبي لا يوجد بعد تحقق من الهوية ولا إشراف ولا
-                دفع حقيقي، وكل ما تنشره يبقى في متصفحك. القواعد التالية هي ما سنفرضه عند
-                الإطلاق الحقيقي، لا ما يعمل اليوم:
-              </p>
-              <ul className="trust-list">
-                <li><strong>مهام مدفوعة فقط:</strong> ستُمنع المهام التجريبية الطويلة غير المدفوعة؛ التجربة الصغيرة سيكون لها أجر رقمي واضح قبل البدء.</li>
-                <li><strong>تحقق من أصحاب العمل:</strong> لن تُنشر الفرص إلا بعد التحقق من هوية الجهة وجدّيتها ومراجعة الفرصة.</li>
-                <li><strong>ناتج محدد ومعيار قبول:</strong> كل مهمة ستصف المطلوب تسليمه وكيف سيُقيَّم، حتى لا يضيع جهد أحد.</li>
-                <li><strong>تقييم متبادل:</strong> الشاب وصاحب العمل سيقيّمان بعضهما بعد كل مهمة منجزة وموثقة، ويظهر التقييم في السجل.</li>
-                <li><strong>إبلاغ وحماية:</strong> أي طلب دفع مقابل التوظيف أو عمل بلا أجر سيُبلَّغ عنه ويُحظر صاحبه.</li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="section reveal" id="problems">
-          <div className="container">
-            <div className="section-head">
-              <h2>مشاكل حقيقية في سوريا… وحلول عملية لها</h2>
-              <p>
-                بحثنا في تقارير سوق العمل والعودة والاتصال والدفع، وحوّلنا كل مشكلة موثقة
-                إلى ميزة أو قاعدة داخل «شوفني». الأرقام من مصادرها المذكورة، وبعضها من
-                عينات مسحية لا تعمَّم على كل سوريا.
-              </p>
-            </div>
-            <div className="cards-grid">
-              {PROBLEMS.map((problem) => (
-                <article className="info-card problem-card" key={problem.id}>
-                  <h3>{problem.title}</h3>
-                  <p><strong>المشكلة:</strong> {problem.evidence}</p>
-                  <p className="problem-solution"><strong>حلّنا:</strong> {problem.solution}</p>
-                  <p className="meta">
-                    المصدر:{" "}
-                    <a href={problem.url} target="_blank" rel="noopener noreferrer">
-                      {problem.source} ↗
-                    </a>
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="section section-alt reveal" id="dashboard">
-          <div className="container">
-            <div className="section-head">
-              <h2>طلباتي على هذا الجهاز</h2>
-              <p>ملخص ما أنشأته وأرسلته في هذا النموذج التجريبي، محفوظاً في متصفحك فقط.</p>
-            </div>
-            <div className="stats-grid">
-              {stats.map((s) => (
-                <div className="stat" key={s.label}>
-                  <div className="num">{s.num}</div>
-                  <div className="label">{s.label}</div>
-                </div>
-              ))}
-            </div>
-
-            {(() => {
-              const stale = applications.filter(
-                (a) => ["sent", "review"].includes(a.status) &&
-                  Date.now() - Date.parse(a.at) > 7 * 24 * 60 * 60 * 1000
-              );
-              const incomplete = profiles.filter((p) => profileCompleteness(p).score < 100);
-              if (!stale.length && !incomplete.length && !recent.length) return null;
-              return (
-                <div className="panel">
-                  <h3>تذكيرات وآخر ما شاهدته</h3>
-                  {stale.map((a) => (
-                    <p className="reminder" key={a.id}>
-                      ⏰ تقديمك إلى «{a.opportunityTitle}» بلا تحديث منذ أكثر من أسبوع —
-                      حدّث حالته أو تابع مع الجهة.
-                    </p>
-                  ))}
-                  {incomplete.map((p) => (
-                    <p className="reminder" key={p.id}>
-                      ✦ ملفك «{p.name}» مكتمل بنسبة {profileCompleteness(p).score}% —
-                      ينقصه: {profileCompleteness(p).missing.join("، ")}.
-                    </p>
-                  ))}
-                  {recent.length > 0 && (
-                    <>
-                      <p className="form-hint">آخر ما شاهدته على هذا الجهاز:</p>
-                      <div className="card-actions">
-                        {recent.map((r) => {
-                          const item = r.kind === "profile"
-                            ? allProfiles.find((x) => x.id === r.id)
-                            : allOpportunities.find((x) => x.id === r.id);
-                          if (!item) return null;
-                          return (
-                            <button className="btn btn-ghost btn-small" type="button"
-                              key={`${r.kind}:${r.id}`}
-                              onClick={() => openDetail(r.kind, item)}>
-                              {r.kind === "profile" ? "◎" : "⬢"} {r.title}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })()}
-
-            {matchProfile && (
-              <div className="panel">
-                <h3>خارطة تطوير مهارات «{matchProfile.name}»</h3>
-                <p className="form-hint">
-                  مهارات تطلبها فرص مسارك الحالي ولا تظهر في ملفك بعد، مرتبة بالأكثر طلباً.
-                  تعلّم واحدة وأضف نموذج عمل لها لترتفع درجة تطابقك.
-                </p>
-                {skillGaps(matchProfile, allOpportunities).length ? (
-                  <div className="tags">
-                    {skillGaps(matchProfile, allOpportunities).map((gap) => (
-                      <span className="tag" key={gap.skill}>
-                        {gap.skill} · مطلوبة في {gap.demand}{" "}
-                        {arabicCountLabel(gap.demand, "فرصة", "فرصتين", "فرص", "فرصة")}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="empty-state">لا فجوات واضحة: مهاراتك تغطي ما تطلبه فرص مسارك الحالية.</p>
-                )}
-              </div>
-            )}
-
-            <div className="panel">
-              <h3>متابعة طلباتي</h3>
-              <p className="form-hint">
-                حدّث حالة كل تقديم بنفسك لتبقى صورتك واضحة: أُرسل، قيد المراجعة، مقابلة،
-                مقبول، أو مرفوض. كل شيء يبقى على جهازك.
-              </p>
-              <div className="tracker-list">
-                {applications.map((a) => (
-                  <div className={`tracker-item status-${a.status}`} key={a.id}>
-                    <div>
-                      <strong>{a.opportunityTitle || "فرصة"}</strong>
-                      <span className="meta">
-                        قدّمت باسم {a.name} · {new Date(a.at).toLocaleDateString("ar-SY")}
-                      </span>
-                    </div>
-                    <label className="tracker-status">
-                      الحالة
-                      <select
-                        value={a.status}
-                        aria-label={`حالة التقديم إلى ${a.opportunityTitle || "الفرصة"}`}
-                        onChange={(e) => {
-                          const next = applications.map((x) =>
-                            x.id === a.id ? { ...x, status: e.target.value } : x
-                          );
-                          if (!commit(setApplications, LS_KEYS.applications, next)) return;
-                          logActivity(
-                            `حدّثت حالة تقديمك إلى «${a.opportunityTitle || "فرصة"}»: ${APP_STATUSES[e.target.value]}`
-                          );
-                          showToast(`حُدّثت حالة التقديم: ${APP_STATUSES[e.target.value]}`);
-                        }}
-                      >
-                        {Object.entries(APP_STATUSES).map(([v, l]) => (
-                          <option key={v} value={v}>{l}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                ))}
-              </div>
-              {applications.length === 0 && (
-                <p className="empty-state">لا طلبات تقديم بعد. قدّم إلى فرصة وستظهر هنا للمتابعة.</p>
-              )}
-              <div className="tracker-list">
-                {mentorRequests.map((r, i) => (
-                  <div className="tracker-item" key={`${r.mentorId}-${i}`}>
-                    <div>
-                      <strong>طلب إرشاد: {r.mentorName || "مرشد"}</strong>
-                      <span className="meta">{r.goal}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="panel">
-              <h3>بياناتي على هذا الجهاز</h3>
-              <p className="form-hint">
-                صدّر نسخة احتياطية من ملفاتك وفرصك وطلباتك ومفضلتك، أو استورد نسخة سابقة،
-                أو اطبع ملخصك. لا تُرسل أي بيانات إلى خادم.
-              </p>
-              <div className="card-actions data-tools">
-                <button className="btn btn-ghost btn-small" type="button" onClick={exportData}>
-                  تصدير نسخة احتياطية JSON
-                </button>
-                <button className="btn btn-ghost btn-small" type="button"
-                  onClick={() => importFileRef.current?.click()}>
-                  استيراد نسخة
-                </button>
-                <input
-                  type="file" accept="application/json,.json" hidden ref={importFileRef}
-                  onChange={(e) => {
-                    importData(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                <button className="btn btn-ghost btn-small" type="button" onClick={exportTrackerCsv}>
-                  تصدير طلباتي CSV
-                </button>
-                <button className="btn btn-ghost btn-small" type="button"
-                  onClick={() => window.print()}>
-                  طباعة ملخصي
-                </button>
-              </div>
-            </div>
-
-            <div className="panel">
-              <h3>آخر نشاطاتي</h3>
-              <ul className="activity-list">
-                {activity.map((a, i) => (
-                  <li key={`${a.at}-${i}`}>
-                    {a.text}
-                    <span className="when">
-                      {new Date(a.at).toLocaleString("ar-SY", {
-                        dateStyle: "medium", timeStyle: "short",
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {activity.length === 0 && (
-                <p className="empty-state">
-                  لا نشاط بعد. أنشئ ملفاً أو قدّم إلى فرصة أو اطلب إرشاداً وستظهر هنا.
-                </p>
-              )}
-              <button className="btn btn-ghost btn-small" type="button" onClick={clearAllData}>
-                مسح بياناتي التجريبية من هذا المتصفح
-              </button>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <p><strong>شوفني</strong> — لأن الموهبة أحياناً تحتاج عيناً تراها.</p>
-          <p className="footer-note">
-            نموذج أولي تجريبي للتحقق من الفكرة. البيانات الافتتاحية تجريبية، ولا يوجد دفع
-            حقيقي أو حسابات مستخدمين حقيقية بعد.
-          </p>
-          <p className="footer-note">
-            شوفني v9 — React وNode.js وPostgreSQL، يعمل دون اتصال بعد أول زيارة، وبياناتك تبقى على جهازك.
-          </p>
-        </div>
-      </footer>
-
-      <dialog
-        className="detail-dialog" ref={dialogRef} aria-labelledby="detail-title"
-        onClose={() => setDetail(null)}
-        onClick={(e) => { if (e.target === e.currentTarget) setDetail(null); }}
-      >
-        <button className="dialog-close" type="button" aria-label="إغلاق التفاصيل"
-          onClick={() => setDetail(null)}>
-          ✕
-        </button>
-        {detail?.kind === "profile" && (
-          <div>
-            <p className="eyebrow">
-              {TRACKS[detail.item.track] || ""}{detail.item.demo ? " · ملف تجريبي" : " · ملفك"}
-            </p>
-            <h2 id="detail-title">{detail.item.name}</h2>
-            <p className="subtitle">{detail.item.title} · {detail.item.city}</p>
-            <div className="badges">
-              {(detail.item.badges || []).map((b) => (
-                <span className="badge" key={b}>✓ {b}</span>
-              ))}
-            </div>
-            <div className="sample">
-              <strong>نموذج عمل</strong>
-              {detail.item.sample}
-              {detail.item.link && (
-                <a className="sample-link" href={detail.item.link} target="_blank" rel="noopener noreferrer">
-                  عرض نموذج العمل ↗
-                </a>
-              )}
-            </div>
-            <div className="tags">
-              {(detail.item.skills || []).map((s) => <span className="tag" key={s}>{s}</span>)}
-            </div>
-            <p className="meta">
-              {detail.item.rating
-                ? `التقييم ★ ${Number(detail.item.rating).toFixed(1)} · ${detail.item.tasks || 0} مهمة منجزة`
-                : "ملف جديد بانتظار أول مهمة مدفوعة"}
-            </p>
-            <div className="card-actions">
-              <button className="btn btn-primary btn-small" type="button"
-                onClick={() => toggleFavorite("p", detail.item)}>
-                {isFavorite("p", detail.item.id) ? "♥ محفوظ" : "♡ احفظ الملف"}
-              </button>
-              <button className="btn btn-ghost btn-small" type="button"
-                onClick={() => shareProfile(detail.item)}>
-                مشاركة
-              </button>
-            </div>
-          </div>
-        )}
-        {detail?.kind === "opportunity" && (
-          <div>
-            <p className="eyebrow">
-              {OPP_TYPES[detail.item.type] || ""}{detail.item.demo ? " · فرصة تجريبية" : " · فرصتك"}
-            </p>
-            <h2 id="detail-title">{detail.item.title}</h2>
-            <p className="subtitle">
-              {detail.item.org} · {detail.item.city} · {TRACKS[detail.item.track] || ""}
-            </p>
-            <p className="pay detail-pay">{detail.item.pay}</p>
-            <p>{detail.item.desc}</p>
-            <p className="form-hint">
-              تذكير بالسياسة عند الإطلاق: مهمة محددة الناتج، أجر واضح قبل البدء،
-              ومعيار قبول متفق عليه.
-            </p>
-            <div className="card-actions">
-              <button className="btn btn-primary btn-small" type="button"
-                onClick={() => startApply(detail.item)}>
-                قدّم الآن
-              </button>
-              <button className="btn btn-ghost btn-small" type="button"
-                onClick={() => toggleFavorite("o", detail.item)}>
-                {isFavorite("o", detail.item.id) ? "♥ محفوظة" : "♡ احفظ الفرصة"}
-              </button>
-              <button className="btn btn-ghost btn-small" type="button"
-                onClick={() => shareOpportunity(detail.item)}>
-                مشاركة
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
-
-      {compareIds.length > 0 && (
-        <div className="compare-bar" role="region" aria-label="مقارنة المواهب">
-          <span>
-            للمقارنة: {compareIds.map((id) => allProfiles.find((p) => p.id === id)?.name).filter(Boolean).join("، ")}
-          </span>
-          <button className="btn btn-primary btn-small" type="button"
-            disabled={compareIds.length < 2} onClick={() => setCompareOpen(true)}>
-            قارن الآن
-          </button>
-          <button className="btn btn-ghost btn-small" type="button"
-            onClick={() => setCompareIds([])}>
-            إلغاء
-          </button>
-        </div>
-      )}
-
-      <dialog className="detail-dialog compare-dialog" ref={compareRef}
-        aria-labelledby="compare-title" onClose={() => setCompareOpen(false)}
-        onClick={(e) => { if (e.target === e.currentTarget) setCompareOpen(false); }}>
-        <button className="dialog-close" type="button" aria-label="إغلاق المقارنة"
-          onClick={() => setCompareOpen(false)}>✕</button>
-        <h2 id="compare-title">مقارنة المواهب</h2>
-        <div className="compare-table-wrap">
-          <table className="compare-table">
-            <thead>
-              <tr>
-                <th>المعيار</th>
-                {compareIds.map((id) => {
-                  const p = allProfiles.find((x) => x.id === id);
-                  return <th key={id}>{p?.name}</th>;
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ["العنوان", (p) => p.title],
-                ["المدينة", (p) => p.city],
-                ["المسار", (p) => TRACKS[p.track] || ""],
-                ["التقييم", (p) => (p.rating ? `★ ${Number(p.rating).toFixed(1)}` : "جديد")],
-                ["مهام منجزة", (p) => p.tasks || 0],
-                ["المهارات", (p) => (p.skills || []).join("، ")],
-                ["الشارات", (p) => (p.badges || []).join("، ")],
-                ["اكتمال الملف", (p) => `${profileCompleteness(p).score}%`],
-              ].map(([label, get]) => (
-                <tr key={label}>
-                  <th>{label}</th>
-                  {compareIds.map((id) => {
-                    const p = allProfiles.find((x) => x.id === id);
-                    return <td key={id}>{p ? get(p) : "—"}</td>;
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </dialog>
-
-      <nav className="mobile-nav" aria-label="تنقل سريع">
-        <a href="#talents"><span aria-hidden="true">◎</span>المواهب</a>
-        <a href="#opportunities"><span aria-hidden="true">⬢</span>الفرص</a>
-        <a href="#create-profile" className="mobile-nav-cta"><span aria-hidden="true">＋</span>أنشئ ملفك</a>
-        <a href="#mentors"><span aria-hidden="true">✦</span>المرشدون</a>
-        <a href="#dashboard"><span aria-hidden="true">▤</span>طلباتي</a>
-      </nav>
-
-      <datalist id="cities">
-        {CITIES.map((c) => <option key={c} value={c} />)}
-      </datalist>
-      <datalist id="cities-remote">
-        <option value="عن بُعد" />
-        {CITIES.map((c) => <option key={c} value={c} />)}
-      </datalist>
-
-      {toast && (
-        <div className={`toast${toast.isError ? " error" : ""}`} role="status" aria-live="polite">
-          <span>{toast.message}</span>
-          {toast.action && (
-            <button className="toast-action" type="button" onClick={toast.action.run}>
-              {toast.action.label}
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  );
-}

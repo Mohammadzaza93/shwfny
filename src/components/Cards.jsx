@@ -1,8 +1,17 @@
 import { TRACKS, OPP_TYPES } from "../data.js";
-import { initials, avatarHue, profileCompleteness } from "../lib/utils.js";
+import { initials, avatarHue, profileCompleteness, checkBadgeEligibility, BADGE_CRITERIA, APP_STATUSES } from "../lib/utils.js";
 
-export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete, compareSelected, onToggleCompare }) {
+export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete, compareSelected, onToggleCompare, allProfiles, applications, mentorRequests }) {
   const completeness = profileCompleteness(p);
+  // Calculate earned badges
+  const earnedBadgeIds = checkBadgeEligibility(p, applications, mentorRequests, compareIds || [], allProfiles || []);
+  const badgeElements = earnedBadgeIds.map(bid => {
+    const criteria = BADGE_CRITERIA[bid];
+    if (!criteria) return null;
+    return <span key={bid} className="badge" style={{ background: "var(--primary-soft)", color: "var(--primary-dark)" }}>
+      {bid}
+    </span>;
+  });
   return (
     <article className={`card track-${p.track}`} data-card-id={`talent-${p.id}`}>
       <div className="card-head">
@@ -17,13 +26,19 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
         </div>
       </div>
       <div className="badges">
-        {(p.badges || []).map((b) => (
+        {badgeElements}
+        {((p.badges || []) || []).map((b) => (
           <span className="badge" key={b}>✓ {b}</span>
         ))}
         {p.demo ? (
           <span className="demo-badge">تجريبي</span>
         ) : (
           <span className="badge badge-soft">ملفك</span>
+        )}
+        {earnedBadgeIds.length > 0 && (
+          <span className="badge badge-soft" style={{ marginLeft: .5rem, fontSize: '.75rem' }}>
+            {earnedBadgeIds.length} شارة
+          </span>
         )}
       </div>
       <div className="sample">
