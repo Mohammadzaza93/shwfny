@@ -1,0 +1,23 @@
+{
+  "name": "shwfny",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "شوفني — منصة تجريبية لإثبات مهارات الشباب والعائدين السوريين بنماذج عمل ومهام مدفوعة",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test src/lib/utils.test.js"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
