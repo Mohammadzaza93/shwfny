@@ -28,6 +28,9 @@ describe("Arabic search", () => {
     assert.ok(matchesSearch("video editor", "مونتاج"));
     assert.ok(matchesSearch("تقنية إلكترونيات", "الكترونيات"));
     assert.ok(!matchesSearch("مصمم شعارات", "بطاريات"));
+    assert.ok(matchesSearch("نجار أبواب", "carpentry"));
+    assert.ok(matchesSearch("React developer", "برمجة"));
+    assert.ok(matchesSearch("خياطة وتفصيل", "sewing"));
   });
 });
 

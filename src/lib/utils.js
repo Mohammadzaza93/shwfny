@@ -186,6 +186,16 @@ const SEARCH_SYNONYMS = [
   ["انفرتر", "inverter"],
   ["الكترونيات", "electronics"],
   ["تمديدات", "wiring electrical"],
+  ["نجار", "carpentry woodwork"],
+  ["دهان", "painting painter"],
+  ["بلاط", "tiling tiles"],
+  ["سباك", "plumbing plumber"],
+  ["برمجه", "programming coding developer"],
+  ["شبكات", "networking networks"],
+  ["دعم فني", "technical support it support"],
+  ["خياط", "sewing tailor"],
+  ["حلاق", "barber haircut"],
+  ["حلويات", "sweets desserts baking"],
 ];
 
 export function matchesSearch(haystack, query) {
