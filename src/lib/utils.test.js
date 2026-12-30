@@ -17,6 +17,10 @@ import {
   normalizeSavedSearches,
   formatSyp,
   CURRENCY,
+  normalizeRemoteProfiles,
+  normalizeRemoteOpportunities,
+  normalizeRemoteMentors,
+  checkBadgeEligibility,
 } from "./utils.js";
 
 describe("Arabic search", () => {
@@ -161,5 +165,47 @@ describe("Syrian pound", () => {
   assert.equal(CURRENCY, "SYP");
   assert.equal(formatSyp(3500), "3,500 ل.س");
   assert.equal(formatSyp(56000), "56,000 ل.س");
+  });
+});
+
+describe("remote public-read normalization (P0 data contract)", () => {
+  it("maps talent_profiles schema rows to UI profiles without ownership", () => {
+    const out = normalizeRemoteProfiles([{
+      id: "11111111-1111-1111-1111-111111111111", display_name: "سامر",
+      track: "solar", title: "فني ألواح", city: "حمص", skills: ["بطاريات"],
+      work_sample: "ركّبت منظومة", portfolio_url: "javascript:alert(1)",
+      badges: ["موثّق"], rating_avg: 4.5, tasks_done: 3, is_demo: false,
+    }, null, { id: "", title: "بلا معرف" }]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].name, "سامر");
+    assert.equal(out[0].sample, "ركّبت منظومة");
+    assert.equal(out[0].link, "");
+    assert.equal(out[0].owned, false);
+    assert.equal(out[0].source, "remote");
+  });
+  it("maps opportunities schema rows and formats SYP pay", () => {
+    const out = normalizeRemoteOpportunities([{
+      id: "22222222-2222-2222-2222-222222222222", type: "trial", track: "media",
+      title: "مونتاج فيديو", org_name: "متجر", city: "عن بُعد",
+      description: "فيديو قصير", pay_amount_syp: 3500, pay_period: "task",
+    }]);
+    assert.equal(out[0].org, "متجر");
+    assert.equal(out[0].desc, "فيديو قصير");
+    assert.equal(out[0].pay, "3,500 ل.س للمهمة");
+    assert.equal(out[0].owned, false);
+  });
+  it("maps mentors and drops junk", () => {
+    assert.equal(normalizeRemoteMentors([{ id: "m1", name: "ليلى", track: "crafts", title: "خياطة", bio: "خبرة" }, {}]).length, 1);
+  });
+  it("badges only for owned profiles and never always-true", () => {
+    const remote = { owned: false, name: "أ", title: "ب", city: "حمص", skills: ["1", "2", "3"], sample: "x".repeat(50) };
+    assert.deepEqual(checkBadgeEligibility(remote, [], [], [], []), []);
+    const own = { ...remote, owned: true };
+    assert.ok(checkBadgeEligibility(own, [], [], [], []).includes("dedicated"));
+    assert.deepEqual(checkBadgeEligibility({ owned: true }, [], [], [], []), []);
+  });
+  it("neutralizes CSV formula injection", () => {
+    const csv = trackerCsv([{ opportunityTitle: "=2+2", name: "أ", contact: "a@b.co", status: "sent", at: "", message: "" }]);
+    assert.ok(csv.includes("\"'=2+2\""));
   });
 });

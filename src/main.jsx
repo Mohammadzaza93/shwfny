@@ -10,9 +10,9 @@ createRoot(document.getElementById("root")).render(
 );
 
 /* PWA: عمل دون اتصال بعد أول زيارة */
-if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+if (import.meta.env.PROD && "serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
       /* الموقع يعمل بدونه */
     });
   });
