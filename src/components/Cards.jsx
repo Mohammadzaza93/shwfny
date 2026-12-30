@@ -1,15 +1,16 @@
 import { TRACKS, OPP_TYPES } from "../data.js";
-import { initials, avatarHue, profileCompleteness, checkBadgeEligibility, BADGE_CRITERIA, APP_STATUSES } from "../lib/utils.js";
+import { initials, avatarHue, profileCompleteness, checkBadgeEligibility, BADGE_CRITERIA, isSafeLink } from "../lib/utils.js";
 
-export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete, compareSelected, onToggleCompare, allProfiles, applications, mentorRequests }) {
+export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, onDetail, onDelete, compareSelected, onToggleCompare, compareIds, allProfiles, applications, mentorRequests }) {
   const completeness = profileCompleteness(p);
   // Calculate earned badges
   const earnedBadgeIds = checkBadgeEligibility(p, applications, mentorRequests, compareIds || [], allProfiles || []);
-  const badgeElements = earnedBadgeIds.map(bid => {
-    const criteria = BADGE_CRITERIA[bid];
+  const badgeById = Object.fromEntries(Object.values(BADGE_CRITERIA).map((c) => [c.id, c]));
+  const badgeElements = earnedBadgeIds.map((bid) => {
+    const criteria = badgeById[bid];
     if (!criteria) return null;
     return <span key={bid} className="badge" style={{ background: "var(--primary-soft)", color: "var(--primary-dark)" }}>
-      {bid}
+      {criteria.label}
     </span>;
   });
   return (
@@ -32,11 +33,13 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
         ))}
         {p.demo ? (
           <span className="demo-badge">تجريبي</span>
+        ) : p.owned ? (
+          <span className="badge badge-soft">ملفك على هذا الجهاز</span>
         ) : (
-          <span className="badge badge-soft">ملفك</span>
+          <span className="badge badge-soft">منشور</span>
         )}
         {earnedBadgeIds.length > 0 && (
-          <span className="badge badge-soft" style={{ marginLeft: .5rem, fontSize: '.75rem' }}>
+          <span className="badge badge-soft" style={{ marginInlineStart: ".5rem", fontSize: ".75rem" }}>
             {earnedBadgeIds.length} شارة
           </span>
         )}
@@ -44,7 +47,7 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
       <div className="sample">
         <strong>نموذج عمل</strong>
         {p.sample}
-        {p.link && (
+        {isSafeLink(p.link) && (
           <a className="sample-link" href={p.link} target="_blank" rel="noopener noreferrer">
             عرض نموذج العمل ↗
           </a>
@@ -55,7 +58,7 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
           <span className="tag" key={s}>{s}</span>
         ))}
       </div>
-      {!p.demo && (
+      {p.owned && (
         <div className="completeness" aria-label={`اكتمال ملفك ${completeness.score}%`}>
           <div className="completeness-head">
             <span>اكتمال ملفك</span><strong>{completeness.score}%</strong>
@@ -98,7 +101,7 @@ export function TalentCard({ profile: p, favorite, onToggleFavorite, onShare, on
         >
           {compareSelected ? "✓ للمقارنة" : "قارن"}
         </button>
-        {!p.demo && (
+        {p.owned && (
           <button
             className="btn btn-ghost btn-small btn-danger"
             type="button"
@@ -119,8 +122,10 @@ export function OpportunityCard({ opportunity: o, favorite, onToggleFavorite, on
         <span className="badge">{OPP_TYPES[o.type] || o.type}</span>
         {o.demo ? (
           <span className="demo-badge">تجريبي</span>
+        ) : o.owned ? (
+          <span className="badge badge-soft">فرصتك على هذا الجهاز</span>
         ) : (
-          <span className="badge badge-soft">فرصتك</span>
+          <span className="badge badge-soft">منشورة</span>
         )}
         {match && (
           <span className={`match-badge${match.score >= 70 ? " match-high" : match.score >= 40 ? " match-mid" : ""}`}
@@ -155,7 +160,7 @@ export function OpportunityCard({ opportunity: o, favorite, onToggleFavorite, on
         <button className="btn btn-ghost btn-small" type="button" onClick={() => onShare(o)}>
           مشاركة
         </button>
-        {!o.demo && (
+        {o.owned && (
           <button
             className="btn btn-ghost btn-small btn-danger"
             type="button"
@@ -181,7 +186,7 @@ export function MentorCard({ mentor: m, onRequest }) {
       </div>
       <div className="badges">
         <span className="badge badge-soft">{TRACKS[m.track] || ""}</span>
-        <span className="demo-badge">تجريبي</span>
+        {m.demo && <span className="demo-badge">تجريبي</span>}
       </div>
       <p>{m.bio}</p>
       <div className="card-foot">
